@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 ⛽ الروبوت التلقائي لأسعار البترول (كل دول الخليج)
-- يدوّر على خبر الأسعار الجديدة في الأخبار (Bing News)
-- يقرا الأرقام ويتأكد إنها منطقية (قريبة من الشهر اللي قبل ±٢٥٪ ومرتبة)
+- يتابع برق الإمارات مباشرة (عربي وإنجليزي)، وبعدها أخبار Bing و Google
+- يقرا الأرقام ويتأكد إنها منطقية (قريبة من الشهر اللي قبل ±٤٠٪ ومرتبة)
 - إذا سليمة: يحدّث ملف الدولة + يرسل إشعار لأهلها
 - إذا شك: يفتح Issue (تنبيه) لسعيد يشيّك بعينه
 """
@@ -19,6 +19,9 @@ KEYS = ["super98", "special95", "eplus91", "diesel"]
 COUNTRIES = {
     "AE": {"file": "prices.json", "name": "UAE", "words": ["uae", "emirates"],
            "labels": [r"super\s*98", r"special\s*95", r"e[\s\-]?plus(?:\s*91)?", r"diesel"],
+           # 📰 برق الإمارات ينزل خبر وام بالعربي قبل الإنجليزي بنص ساعة إلى ساعة (ديسمبر ٢٠٢٦: ١٢:٠٢ عربي، ١٢:٢٠ وام إنجليزي)
+           "labels_ar": [r"سوبر\s*98", r"خصوصي\s*95", r"(?:إي|اي|ئي)\s*-?\s*بلس(?:\s*91)?", r"ديزل"],
+           "feeds": ["https://www.uaebarq.ae/ar/feed/", "https://www.uaebarq.ae/en/feed/"],
            "milli": False, "days": "monthly_end", "tz": 4},
     "SA": {"file": "prices_sa.json", "name": "Saudi Aramco gasoline", "words": ["saudi", "aramco", "ksa"],
            "labels": [None, r"(?:gasoline|petrol|octane)?\s*95", r"(?:gasoline|petrol|octane)?\s*91", r"diesel"],
@@ -99,9 +102,13 @@ def read_number(text, label, milli, cur):
     return same
 
 
-def extract(cfg, text, current):
+AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789.")
+
+
+def extract(cfg, text, current, labels=None):
+    text = text.translate(AR_DIGITS)
     out = []
-    for i, label in enumerate(cfg["labels"]):
+    for i, label in enumerate(labels or cfg["labels"]):
         if label is None:
             out.append(None)
             continue
@@ -132,6 +139,29 @@ def news(cfg, en_name, year):
         if (("fuel" in tl or "petrol" in tl or "gasoline" in tl or "diesel" in tl)
                 and en_name.lower() in tl and any(w in tl for w in cfg["words"])):
             found.append((title, link))
+    return found
+
+
+BIDI = dict.fromkeys(map(ord, "‎‏‪‫‬‭‮⁦⁧⁨⁩"), None)
+
+
+def feed_items(cfg, ar_name, en_name):
+    """أخبار الوقود من مواقع نتابعها مباشرة (برق الإمارات عربي وإنجليزي): آخر ٣ أيام بس."""
+    found = []
+    limit = datetime.datetime.utcnow() - datetime.timedelta(days=3)
+    for url in cfg.get("feeds", []):
+        for it in re.findall(r"<item>(.*?)</item>", fetch(url), flags=re.S):
+            title = html.unescape(re.sub(r"<!\[CDATA\[|\]\]>|<.*?>", "", (re.search(r"<title>(.*?)</title>", it, re.S) or [None, ""])[1])).translate(BIDI)
+            link = html.unescape((re.search(r"<link>(.*?)</link>", it, re.S) or [None, ""])[1]).strip()
+            pub = (re.search(r"<pubDate>(.*?)</pubDate>", it, re.S) or [None, ""])[1].strip()
+            try:
+                if datetime.datetime.strptime(pub[:25], "%a, %d %b %Y %H:%M:%S") < limit:
+                    continue
+            except ValueError:
+                pass
+            tl = title.lower()
+            if any(w in tl for w in ("وقود", "الوقود", "البنزين", "الجازولين", "fuel", "petrol", "gasoline")) and (ar_name in title or en_name.lower() in tl):
+                found.append((title, link))
     return found
 
 
@@ -175,13 +205,24 @@ def main():
             print(code, "already", label)
             continue
         current = [data.get(k) for k in KEYS]
-        found = news(cfg, en_name, t.year)
-        print(code, "news:", found[:3])
+        # أول شي المواقع اللي نتابعها مباشرة (أسرع)، بعدها أخبار Bing و Google
+        direct = feed_items(cfg, ar_name, en_name)
+        found = direct + news(cfg, en_name, t.year)
+        print(code, "news:", found[:4])
         prices, source = None, None
-        for title, link in found[:4]:
-            p = extract(cfg, clean(title + " " + fetch(link)), current)
-            if p:
-                prices, source = p, link
+        for title, link in found[:6]:
+            text = clean(title + " " + fetch(link)).translate(BIDI)
+            for labels in (cfg["labels"], cfg.get("labels_ar")):
+                if not labels:
+                    continue
+                p = extract(cfg, text, current, labels)
+                # من المواقع المباشرة: لازم يتغير سعر واحد على الأقل (عشان ما ناخذ خبر الشهر اللي فات)
+                if p and (title, link) in direct and all(v is None or c is None or abs(v - c) < 0.0005 for v, c in zip(p, current)):
+                    p = None
+                if p:
+                    prices, source = p, link
+                    break
+            if prices:
                 break
         if not prices:
             if found and code != "AE":
