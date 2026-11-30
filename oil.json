@@ -1,14 +1,14 @@
 {
-  "date": "2026-11-27",
+  "date": "2026-11-30",
   "source": "Yahoo",
-  "brent": 90.84,
-  "change": -3.77,
-  "month_avg": 94.55,
+  "brent": 92.25,
+  "change": -3.19,
+  "month_avg": 94.66,
   "prev_month_avg": 108.34,
-  "pct": -12.7,
+  "pct": -12.6,
   "trend": "down",
   "strength": "strong",
-  "days": 19,
+  "days": 20,
   "history": [
     104.77,
     103.6,
@@ -28,6 +28,7 @@
     89.37,
     91.4,
     94.61,
-    90.84
+    95.44,
+    92.25
   ]
 }
