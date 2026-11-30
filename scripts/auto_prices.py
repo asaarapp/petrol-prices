@@ -75,17 +75,28 @@ def target_month(cfg, now):
     return now.replace(day=1) if d <= 5 or d >= 27 else None   # البحرين: نشيّك أول وآخر الشهر
 
 
-def read_number(text, label, milli):
-    """يلقى أول رقم بعد اسم النوع. الدينار/الريال العماني: الفلس/البيسة ← /١٠٠٠."""
-    m = re.search(r"(?:" + label + r")[^0-9]{0,80}?(\d{1,3}(?:\.\d{1,3})?)\s*(fils|baisa|baiza|bz|ريال|riyal|qr|sar|dhs|aed|kd|bd|omr)?",
-                  text, flags=re.I)
-    if not m:
+def read_number(text, label, milli, cur):
+    """يدوّر على كل مرة ينذكر فيها اسم النوع، وياخذ أول رقم معقول بعده (قريب من السعر الحالي).
+    ليش مب أول رقم وبس؟ لأن العنوان مثل «diesel prices for December 2026» يعطي 2026 (ديسمبر ٢٠٢٦ صار كذا وتأخر التحديث).
+    ونفضّل الرقم اللي يختلف عن السعر الحالي (المقالات تذكر الجديد وجنبه القديم). الدينار/الريال العماني: الفلس/البيسة ← /١٠٠٠."""
+    if cur is None:
         return None
-    v = float(m.group(1))
-    unit = (m.group(2) or "").lower()
-    if milli and (unit in ("fils", "baisa", "baiza", "bz") or v >= 20):
-        v = v / 1000.0
-    return round(v, 3)
+    same = None
+    for m in re.finditer(r"(?:" + label + r")[^0-9]{0,80}?(\d{1,4}(?:\.\d{1,3})?)\s*(fils|baisa|baiza|bz|ريال|riyal|qr|sar|dhs|aed|kd|bd|omr)?",
+                         text, flags=re.I):
+        v = float(m.group(1))
+        unit = (m.group(2) or "").lower()
+        if milli and (unit in ("fils", "baisa", "baiza", "bz") or v >= 20):
+            v = v / 1000.0
+        v = round(v, 3)
+        # لازم يكون قريب من السعر الحالي (±٤٠٪)، وإلا مب سعر
+        if not (cur * 0.6 <= v <= cur * 1.4):
+            continue
+        if abs(v - cur) > 0.0005:
+            return v
+        if same is None:
+            same = v
+    return same
 
 
 def extract(cfg, text, current):
@@ -94,10 +105,8 @@ def extract(cfg, text, current):
         if label is None:
             out.append(None)
             continue
-        v = read_number(text, label, cfg["milli"])
-        cur = current[i]
-        # لازم يكون قريب من السعر الحالي (±٢٥٪)، وإلا نشك
-        if v is None or cur is None or not (cur * 0.75 <= v <= cur * 1.25):
+        v = read_number(text, label, cfg["milli"], current[i])
+        if v is None:
             return None
         out.append(v)
     # ترتيب منطقي: الأعلى أوكتان أغلى (أو يساوي)
