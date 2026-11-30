@@ -1,12 +1,13 @@
 {
-  "month": "نوفمبر 2026",
-  "super98": 4.16,
-  "special95": 4.04,
-  "eplus91": 3.97,
-  "diesel": 4.75,
-  "prev_super98": 4.4,
-  "prev_special95": 4.28,
-  "prev_eplus91": 4.21,
-  "prev_diesel": 4.8,
+  "month": "ديسمبر 2026",
+  "source": "https://www.uaebarq.ae/en/2026/11/30/uae-petrol-diesel-prices-for-december-2026-announced/",
+  "super98": 3.28,
+  "special95": 3.16,
+  "eplus91": 3.09,
+  "diesel": 4.24,
+  "prev_super98": 4.16,
+  "prev_special95": 4.04,
+  "prev_eplus91": 3.97,
+  "prev_diesel": 4.75,
   "poll_closed": "2026-12"
 }
