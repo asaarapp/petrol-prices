@@ -18,10 +18,14 @@ KEYS = ["super98", "special95", "eplus91", "diesel"]
 # لكل دولة: الملف، كلمات البحث، أسماء الأنواع (للقراءة من الخبر)، العملة، ومتى تعلن
 COUNTRIES = {
     "AE": {"file": "prices.json", "name": "UAE", "words": ["uae", "emirates"],
-           "labels": [r"super\s*98", r"special\s*95", r"e[\s\-]?plus(?:\s*91)?", r"diesel"],
+           # نص وام الرسمي يحط الرقم بين علامات تنصيص: Super “98”: AED3.28
+           "labels": [r"super\s*[\"“”'«»]?\s*98[\"“”'«»]?", r"special\s*[\"“”'«»]?\s*95[\"“”'«»]?",
+                      r"e[\s\-]?plus(?:\s*[\"“”'«»]?\s*91[\"“”'«»]?)?", r"diesel"],
            # 📰 برق الإمارات ينزل خبر وام بالعربي قبل الإنجليزي بنص ساعة إلى ساعة (ديسمبر ٢٠٢٦: ١٢:٠٢ عربي، ١٢:٢٠ وام إنجليزي)
-           "labels_ar": [r"سوبر\s*98", r"خصوصي\s*95", r"(?:إي|اي|ئي)\s*-?\s*بلس(?:\s*91)?", r"ديزل"],
-           "feeds": ["https://www.uaebarq.ae/ar/feed/", "https://www.uaebarq.ae/en/feed/"],
+           "labels_ar": [r"سوبر\s*[\"“”'«»]?\s*98", r"خصوصي\s*[\"“”'«»]?\s*95", r"(?:إي|اي|ئي)\s*-?\s*بلس(?:\s*[\"“”'«»]?\s*91)?", r"ديزل"],
+           # بحث برق كـ RSS (الخبر يبقى فيه، مب مثل الصفحة الرئيسية اللي تتغير كل دقايق)
+           "feeds": ["https://www.uaebarq.ae/ar/?s=%D8%A7%D9%84%D9%88%D9%82%D9%88%D8%AF&feed=rss2",
+                     "https://www.uaebarq.ae/en/?s=fuel+prices&feed=rss2"],
            "milli": False, "days": "monthly_end", "tz": 4},
     "SA": {"file": "prices_sa.json", "name": "Saudi Aramco gasoline", "words": ["saudi", "aramco", "ksa"],
            "labels": [None, r"(?:gasoline|petrol|octane)?\s*95", r"(?:gasoline|petrol|octane)?\s*91", r"diesel"],
