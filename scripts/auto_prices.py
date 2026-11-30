@@ -265,6 +265,11 @@ def main():
     if not changed:
         print("nothing to update")
         return
+    if os.environ.get("DRY_RUN"):
+        # 🧪 تجربة: نطبع اللي لقيناه بس، بدون حفظ ولا إشعارات
+        for code, cfg, label, prices, current in changed:
+            print("DRY_RUN would update", code, label, prices, "from", current)
+        return
     subprocess.run(["git", "config", "user.name", "prices-bot"])
     subprocess.run(["git", "config", "user.email", "prices-bot@users.noreply.github.com"])
     subprocess.run(["git", "add", "-A", "prices.json", "history.json"] + [c["file"] for c in COUNTRIES.values()])

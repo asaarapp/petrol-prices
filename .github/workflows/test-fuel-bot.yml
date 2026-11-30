@@ -1,0 +1,30 @@
+name: Test fuel bot (dry run)
+
+# 🧪 يجرّب روبوت الأسعار كأن الملف على الشهر اللي فات، بدون ما يحفظ شي ولا يرسل إشعار
+on:
+  workflow_dispatch:
+    inputs:
+      old_commit:
+        description: "commit فيه prices.json القديم"
+        default: "618ef35"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install tools
+        run: pip install requests
+      - name: Dry run
+        env:
+          DRY_RUN: "1"
+          OLD: ${{ github.event.inputs.old_commit }}
+        run: |
+          git show "$OLD:prices.json" > prices.json
+          python3 -u scripts/auto_prices.py
