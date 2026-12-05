@@ -1,11 +1,11 @@
 {
   "date": "2026-12-04",
   "source": "Yahoo",
-  "brent": 89.8,
-  "change": -3.14,
-  "month_avg": 93.22,
+  "brent": 91.63,
+  "change": -1.31,
+  "month_avg": 93.67,
   "prev_month_avg": 94.83,
-  "pct": -1.7,
+  "pct": -1.2,
   "trend": "down",
   "strength": "mild",
   "days": 4,
@@ -13,6 +13,6 @@
     94.79,
     95.33,
     92.94,
-    89.8
+    91.63
   ]
 }
