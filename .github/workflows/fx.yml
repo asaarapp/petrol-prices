@@ -80,9 +80,23 @@ jobs:
               "ZAR": ("الراند الجنوب أفريقي", "South African Rand", "راند", "ZAR"),
               "USD": ("الدولار الأمريكي", "US Dollar", "دولار", "USD"),
               "EUR": ("اليورو", "Euro", "يورو", "EUR"),
-              "GBP": ("الجنيه الإسترليني", "British Pound", "جنيه", "GBP"),
+              "GBP": ("الجنيه الإسترليني", "British Pound", "جنيه إسترليني", "GBP"),
+              # ➕ عملات «تعرّف على العملة» فقط: أسعار وتاريخ، بدون إشعارات (التطبيق ما يتصل بأي مصدر ثاني)
+              "JPY": ("الين الياباني", "Japanese Yen", "ين", "JPY"),
+              "CHF": ("الفرنك السويسري", "Swiss Franc", "فرنك سويسري", "CHF"),
+              "GEL": ("اللاري الجورجي", "Georgian Lari", "لاري", "GEL"),
+              "AZN": ("المانات الأذربيجاني", "Azerbaijani Manat", "مانات", "AZN"),
+              "KRW": ("الوون الكوري", "South Korean Won", "وون", "KRW"),
+              "UZS": ("السوم الأوزبكي", "Uzbekistani Som", "سوم أوزبكي", "UZS"),
+              "KGS": ("السوم القرغيزي", "Kyrgyz Som", "سوم قرغيزي", "KGS"),
+              "AMD": ("الدرام الأرميني", "Armenian Dram", "درام", "AMD"),
+              "CZK": ("الكرونة التشيكية", "Czech Koruna", "كرونة", "CZK"),
+              "UAH": ("الهريفنيا الأوكرانية", "Ukrainian Hryvnia", "هريفنيا", "UAH"),
+              "BYN": ("الروبل البيلاروسي", "Belarusian Ruble", "روبل بيلاروسي", "BYN"),
+              "DZD": ("الدينار الجزائري", "Algerian Dinar", "دينار جزائري", "DZD"),
           }
           CODES = list(CUR)
+          NOTE_ONLY = {"JPY", "CHF", "GEL", "AZN", "KRW", "UZS", "KGS", "AMD", "CZK", "UAH", "BYN", "DZD"}
 
           MOVE_ALERT_PCT = 1.0     # إشعار إذا تحرك الدرهم أكثر من ١٪ مقابل العملة عن إغلاق أمس
           UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"}
@@ -118,16 +132,20 @@ jobs:
           def latest():
               j = get("https://open.er-api.com/v6/latest/AED")
               if j and j.get("result") == "success" and good(j.get("rates")):
-                  return {c: r5(j["rates"][c]) for c in CODES if c in j["rates"]}, "er-api"
+                  return {c: r5(j["rates"][c]) for c in CODES if c in j["rates"]}, "er-api", int(j.get("time_last_update_unix") or 0)
 
               j = get("https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/aed.json")
               try:
                   r = {k.upper(): v for k, v in j["aed"].items()}
                   if good(r):
-                      return {c: r5(r[c]) for c in CODES if c in r}, "currency-api"
+                      try:
+                          asof = int(datetime.datetime.strptime(j.get("date", ""), "%Y-%m-%d").replace(tzinfo=datetime.timezone.utc).timestamp())
+                      except Exception:
+                          asof = 0
+                      return {c: r5(r[c]) for c in CODES if c in r}, "currency-api", asof
               except Exception:
                   pass
-              return None, None
+              return None, None, 0
 
 
           # ================= تاريخ الأسعار (أول مرة نجيب سنة من Yahoo) =================
@@ -208,7 +226,7 @@ jobs:
 
 
           def main():
-              rates, src = latest()
+              rates, src, asof = latest()
               if not rates:
                   print("No price source worked")
                   sys.exit(0)  # نخلي الملف القديم كما هو
@@ -268,7 +286,9 @@ jobs:
                   prev[c] = v if v else rates.get(c)
 
               data = {
-                  "updated": now.strftime("%Y-%m-%d %H:%M"),
+                  "updated": now.strftime("%Y-%m-%d %H:%M"),   # وقت الإمارات (+04:00)، للتوافق مع النسخ القديمة
+                  "updated_ms": int(datetime.datetime.utcnow().replace(tzinfo=datetime.timezone.utc).timestamp() * 1000),
+                  "asof": asof or int(old.get("asof", 0) or 0),   # متى تحدّد سعر السوق نفسه (ثوانٍ)
                   "source": src,
                   "r": rates,
                   "prev": prev,
@@ -298,7 +318,7 @@ jobs:
                   pre = "" if base == "AED" else base + "_"
                   akey = "" if base == "AED" else base + ":"
                   for c in list(CODES) + ([] if base == "AED" else ["AED"]):
-                      if c == base or c not in CUR_ALL:
+                      if c == base or c not in CUR_ALL or c in NOTE_ONLY:
                           continue
                       if rates_all.get(c) is None or prev_all.get(c) is None:
                           continue
@@ -316,24 +336,25 @@ jobs:
                       if abs(pct) >= MOVE_ALERT_PCT and alerted.get(akey + c) != today + direction:
                           alerted[akey + c] = today + direction
                           if pct > 0:
-                              t_ar = f"📈 {base_name_ar} ارتفع {abs(pct):.1f}٪ مقابل {name_ar}"
-                              b_ar = f"{line_ar} • وقت مناسب للتحويل 💸"
-                              t_en = f"📈 {base_en} is up {abs(pct):.1f}% vs {name_en}"
-                              b_en = f"{line_en} • A good time to send money 💸"
-                          else:
-                              t_ar = f"📉 {base_name_ar} انخفض {abs(pct):.1f}٪ مقابل {name_ar}"
+                              t_ar = f"ارتفع {base_name_ar} بنسبة {abs(pct):.1f}٪ مقابل {name_ar}"
                               b_ar = line_ar
-                              t_en = f"📉 {base_en} is down {abs(pct):.1f}% vs {name_en}"
+                              t_en = f"{base_en} is up {abs(pct):.1f}% vs {name_en}"
+                              b_en = line_en
+                          else:
+                              t_ar = f"انخفض {base_name_ar} بنسبة {abs(pct):.1f}٪ مقابل {name_ar}"
+                              b_ar = line_ar
+                              t_en = f"{base_en} is down {abs(pct):.1f}% vs {name_en}"
                               b_en = line_en
                           messages += [(f"fx_{pre}{c}_ar", t_ar, b_ar), (f"fx_{pre}{c}_en", t_en, b_en)]
 
                       # ملخص الصبح الساعة ٩ (للي مشترك فيه)
                       if now.hour == 9 and alerted.get("daily_" + akey + c) != today:
                           alerted["daily_" + akey + c] = today
-                          sign = "⬆️" if pct > 0.05 else ("⬇️" if pct < -0.05 else "➖")
+                          ch_ar = (f"أعلى من الأمس بنسبة {abs(pct):.1f}٪" if pct > 0.05 else (f"أقل من الأمس بنسبة {abs(pct):.1f}٪" if pct < -0.05 else "دون تغيير عن الأمس"))
+                          ch_en = (f"up {abs(pct):.1f}% vs yesterday" if pct > 0.05 else (f"down {abs(pct):.1f}% vs yesterday" if pct < -0.05 else "no change vs yesterday"))
                           messages += [
-                              (f"fxd_{pre}{c}_ar", f"☀️ سعر {name_ar} اليوم {sign}", line_ar),
-                              (f"fxd_{pre}{c}_en", f"☀️ {name_en} today {sign}", line_en),
+                              (f"fxd_{pre}{c}_ar", f"سعر {name_ar} صباح اليوم", f"{line_ar} • {ch_ar}"),
+                              (f"fxd_{pre}{c}_en", f"{name_en} this morning", f"{line_en} • {ch_en}"),
                           ]
 
               json.dump(data, open("fx.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
