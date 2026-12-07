@@ -89,10 +89,14 @@ def read_number(text, label, milli, cur):
     if cur is None:
         return None
     same = None
-    for m in re.finditer(r"(?:" + label + r")[^0-9]{0,80}?(\d{1,4}(?:\.\d{1,3})?)\s*(fils|baisa|baiza|bz|ريال|riyal|qr|sar|dhs|aed|kd|bd|omr)?",
+    for m in re.finditer(r"(?:" + label + r")([^0-9]{0,80}?)(\d{1,4}(?:\.\d{1,3})?)\s*(fils|baisa|baiza|bz|ريال|riyal|qr|sar|dhs|aed|kd|bd|omr)?",
                          text, flags=re.I):
-        v = float(m.group(1))
-        unit = (m.group(2) or "").lower()
+        # الرقم لازم يكون للنوع نفسه: لو بين الاسم والرقم ذُكر نوع ثاني (مثل «super … and diesel … 2.05») نتجاهله.
+        # (ديسمبر ٢٠٢٦: قطر ٩٥ انقرأ سعر الديزل لأن الخبر قال «Super and diesel remain unchanged»)
+        if re.search(r"diesel|premium|super|special|e-?plus|gasoline\s*9|ديزل|ممتاز|سوبر|خاص|بلس", m.group(1), flags=re.I):
+            continue
+        v = float(m.group(2))
+        unit = (m.group(3) or "").lower()
         if milli and (unit in ("fils", "baisa", "baiza", "bz") or v >= 20):
             v = v / 1000.0
         v = round(v, 3)
