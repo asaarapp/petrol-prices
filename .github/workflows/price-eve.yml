@@ -12,6 +12,9 @@ on:
         description: "vote أو tonight"
         default: "tonight"
 
+permissions:
+  contents: read
+
 jobs:
   notify:
     runs-on: ubuntu-latest

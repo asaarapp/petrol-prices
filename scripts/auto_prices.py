@@ -144,10 +144,28 @@ def news(cfg, en_name, year):
         if "url" in qs:
             link = qs["url"][0]
         tl = title.lower()
+        # أمان: نقبل الخبر بس من مواقع أخبار رسمية/معروفة (عشان ما أحد يحط صفحة مزيفة بأسعار غلط تنرسل للكل)
+        src = (re.search(r'<source[^>]*url="([^"]+)"', it) or [None, ""])[1]
+        if not (trusted(link) or trusted(src)):
+            continue
         if (("fuel" in tl or "petrol" in tl or "gasoline" in tl or "diesel" in tl)
                 and en_name.lower() in tl and any(w in tl for w in cfg["words"])):
             found.append((title, link))
     return found
+
+
+TRUSTED = ("wam.ae", "emaratalyoum.com", "khaleejtimes.com", "gulfnews.com", "thenationalnews.com", "albayan.ae",
+           "alkhaleej.ae", "alittihad.ae", "zawya.com", "gulfbusiness.com", "arabianbusiness.com", "argaam.com",
+           "arabnews.com", "saudigazette.com.sa", "spa.gov.sa", "aramco.com", "aleqt.com", "alarabiya.net", "okaz.com.sa",
+           "thepeninsulaqatar.com", "gulf-times.com", "qatar-tribune.com", "qna.org.qa", "qatarenergy.qa", "alsharq.com",
+           "timesofoman.com", "omanobserver.om", "muscatdaily.com", "omannews.gov.om", "atheer.om",
+           "kuwaittimes.com", "arabtimesonline.com", "kuna.net.kw", "alqabas.com", "aljarida.com",
+           "gdnonline.com", "newsofbahrain.com", "bna.bh", "alayam.com", "reuters.com", "bloomberg.com")
+
+
+def trusted(url):
+    host = (urllib.parse.urlparse(url or "").hostname or "").lower()
+    return any(host == d or host.endswith("." + d) for d in TRUSTED)
 
 
 BIDI = dict.fromkeys(map(ord, "‎‏‪‫‬‭‮⁦⁧⁨⁩"), None)

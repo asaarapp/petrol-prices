@@ -6,6 +6,9 @@ on:
       - prices.json
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   notify:
     runs-on: ubuntu-latest
