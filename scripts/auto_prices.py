@@ -2,8 +2,9 @@
 """
 ⛽ الروبوت التلقائي لأسعار البترول (كل دول الخليج)
 - يتابع برق الإمارات مباشرة (عربي وإنجليزي)، وبعدها أخبار Bing و Google
-- يقرا الأرقام ويتأكد إنها منطقية (قريبة من الشهر اللي قبل ±٤٠٪ ومرتبة)
-- إذا سليمة: يحدّث ملف الدولة + يرسل إشعار لأهلها
+- يقرا الأرقام ويتأكد إنها منطقية (داخل مدى الدولة، ما تتغير أكثر من ١٥٪، ومرتبة)
+- لازم نفس الأرقام من مصدرين مستقلين (حارس السلامة، تحت)
+- إذا سليمة: يحدّث ملف الدولة + يرسل إشعار لأهلها (ما في إشعار لأي رقم مب مؤكد)
 - إذا شك: يفتح Issue (تنبيه) لسعيد يشيّك بعينه
 """
 import datetime, html, json, os, re, subprocess, sys, urllib.parse
@@ -85,10 +86,13 @@ def target_month(cfg, now):
 def read_number(text, label, milli, cur):
     """يدوّر على كل مرة ينذكر فيها اسم النوع، وياخذ أول رقم معقول بعده (قريب من السعر الحالي).
     ليش مب أول رقم وبس؟ لأن العنوان مثل «diesel prices for December 2026» يعطي 2026 (ديسمبر ٢٠٢٦ صار كذا وتأخر التحديث).
-    ونفضّل الرقم اللي يختلف عن السعر الحالي (المقالات تذكر الجديد وجنبه القديم). الدينار/الريال العماني: الفلس/البيسة ← /١٠٠٠."""
+    الدينار/الريال العماني: الفلس/البيسة ← /١٠٠٠.
+    ⚠️ (١٠ ديسمبر ٢٠٢٦) كنا «نفضّل الرقم اللي يختلف عن السعر الحالي»، وهذا اللي خلّى قطر ٩٥ ينقرأ 2.05 غلط:
+    لو السعر ما تغيّر، أي رقم ثاني قريب (سعر نوع ثاني أو سعر قديم) يغلب الرقم الصحيح.
+    الحين ناخذ أول رقم معقول بعد اسم النوع (المقالات تكتب الجديد أول، وبعده «مقارنة بـ…» القديم)،
+    والتأكيد الحقيقي يجي من شرط المصدرين المستقلين في main()."""
     if cur is None:
         return None
-    same = None
     for m in re.finditer(r"(?:" + label + r")([^0-9]{0,80}?)(\d{1,4}(?:\.\d{1,3})?)\s*(fils|baisa|baiza|bz|ريال|riyal|qr|sar|dhs|aed|kd|bd|omr)?",
                          text, flags=re.I):
         # الرقم لازم يكون للنوع نفسه: لو بين الاسم والرقم ذُكر نوع ثاني (مثل «super … and diesel … 2.05») نتجاهله.
@@ -103,11 +107,8 @@ def read_number(text, label, milli, cur):
         # لازم يكون قريب من السعر الحالي (±٤٠٪)، وإلا مب سعر
         if not (cur * 0.6 <= v <= cur * 1.4):
             continue
-        if abs(v - cur) > 0.0005:
-            return v
-        if same is None:
-            same = v
-    return same
+        return v
+    return None
 
 
 AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789.")
@@ -150,7 +151,8 @@ def news(cfg, en_name, year):
             continue
         if (("fuel" in tl or "petrol" in tl or "gasoline" in tl or "diesel" in tl)
                 and en_name.lower() in tl and any(w in tl for w in cfg["words"])):
-            found.append((title, link))
+            # الناشر (للتأكيد من مصدرين مستقلين): رابط Google News ما فيه اسم الموقع، فناخذه من <source>
+            found.append((title, link, publisher(link) or publisher(src)))
     return found
 
 
@@ -164,8 +166,50 @@ TRUSTED = ("wam.ae", "emaratalyoum.com", "khaleejtimes.com", "gulfnews.com", "th
 
 
 def trusted(url):
+    return publisher(url) is not None
+
+
+def publisher(url):
+    """اسم الموقع الموثوق (wam.ae، argaam.com …) أو None. نسختين من نفس الموقع (عربي/إنجليزي) = مصدر واحد."""
     host = (urllib.parse.urlparse(url or "").hostname or "").lower()
-    return any(host == d or host.endswith("." + d) for d in TRUSTED)
+    for d in TRUSTED:
+        if host == d or host.endswith("." + d):
+            return d
+    return None
+
+
+# =====================================================================
+#  🛡️ حارس السلامة (١٠ ديسمبر ٢٠٢٦، بعد غلطة قطر وتأخر الإمارات)
+#  ١) كل رقم لازم يكون داخل مدى معقول للدولة والنوع (بعملة الدولة، للتر).
+#  ٢) ما يختلف أكثر من ١٥٪ عن الشهر اللي فات. لو أكثر: ما ننشر، نفتح Issue لسعيد يتأكد بعينه
+#     (التغيّر الكبير ممكن يكون صحيح، مثل ديزل الإمارات أبريل ٢٠٢٦ +٧٢٪، بس يحتاج إنسان).
+#  ٣) نفس الأرقام بالضبط لازم تطلع من مصدرين مستقلين (موقعين مختلفين). مصدر واحد = ننتظر.
+#  ٤) ما في إشعار أبدًا إلا بعد ما يعدّي الثلاثة.
+# =====================================================================
+MAX_JUMP = 0.15
+MIN_SOURCES = 2
+# [98، 95، 91، ديزل]: (أقل، أعلى). None = النوع مب موجود في الدولة
+PLAUSIBLE = {
+    "AE": [(1.5, 6.0), (1.4, 6.0), (1.3, 6.0), (1.5, 6.5)],   # درهم
+    "SA": [None, (1.5, 4.0), (1.4, 4.0), (0.5, 3.5)],          # ريال
+    "QA": [None, (1.5, 3.5), (1.4, 3.5), (1.4, 3.5)],          # ريال قطري
+    "OM": [None, (0.15, 0.5), (0.15, 0.5), (0.15, 0.7)],       # ريال عماني
+    "KW": [(0.10, 0.50), (0.06, 0.30), (0.05, 0.25), (0.08, 0.30)],  # دينار كويتي
+    "BH": [(0.20, 0.60), (0.15, 0.45), (0.12, 0.40), (0.12, 0.45)],  # دينار بحريني
+}
+
+
+def guard(code, prices, current):
+    """يرجع سبب الرفض (نص) أو None لو الأرقام سليمة."""
+    for i, (v, old) in enumerate(zip(prices, current)):
+        if v is None:
+            continue
+        rng = PLAUSIBLE.get(code, [None] * 4)[i]
+        if rng and not (rng[0] <= v <= rng[1]):
+            return f"{KEYS[i]}={v} خارج المدى المعقول {rng}"
+        if old and abs(v / old - 1) > MAX_JUMP:
+            return f"{KEYS[i]}: {old} → {v} تغيّر أكثر من {int(MAX_JUMP * 100)}٪"
+    return None
 
 
 BIDI = dict.fromkeys(map(ord, "‎‏‪‫‬‭‮⁦⁧⁨⁩"), None)
@@ -187,7 +231,8 @@ def feed_items(cfg, ar_name, en_name):
                 pass
             tl = title.lower()
             if any(w in tl for w in ("وقود", "الوقود", "البنزين", "الجازولين", "fuel", "petrol", "gasoline")) and (ar_name in title or en_name.lower() in tl):
-                found.append((title, link))
+                # برق عربي وإنجليزي = ناشر واحد (عشان ما يحسب نفسه مصدرين)
+                found.append((title, link, (urllib.parse.urlparse(url).hostname or "feed").lower()))
     return found
 
 
@@ -235,29 +280,51 @@ def main():
         direct = feed_items(cfg, ar_name, en_name)
         found = direct + news(cfg, en_name, t.year)
         print(code, "news:", found[:4])
-        prices, source = None, None
-        for title, link in found[:6]:
+        # نقرا كل الأخبار (مب أول واحد بس)، ونجمع القراءات: نفس الأرقام ← أي مواقع قالتها
+        readings = {}   # tuple(prices) -> {"pubs": set(), "link": أول رابط}
+        for title, link, pub in found[:10]:
             text = clean(title + " " + fetch(link)).translate(BIDI)
             for labels in (cfg["labels"], cfg.get("labels_ar")):
                 if not labels:
                     continue
                 p = extract(cfg, text, current, labels)
                 # من المواقع المباشرة: لازم يتغير سعر واحد على الأقل (عشان ما ناخذ خبر الشهر اللي فات)
-                if p and (title, link) in direct and all(v is None or c is None or abs(v - c) < 0.0005 for v, c in zip(p, current)):
+                if p and (title, link, pub) in direct and all(v is None or c is None or abs(v - c) < 0.0005 for v, c in zip(p, current)):
                     p = None
                 if p:
-                    prices, source = p, link
+                    r = readings.setdefault(tuple(p), {"pubs": set(), "link": link})
+                    r["pubs"].add(pub or link)
                     break
-            if prices:
-                break
+        print(code, "readings:", {k: sorted(v["pubs"]) for k, v in readings.items()})
+
+        # 🛡️ نختار القراءة اللي أكدها مصدرين مستقلين على الأقل وعدّت حارس السلامة
+        prices, source, problems = None, None, []
+        for p, r in sorted(readings.items(), key=lambda kv: -len(kv[1]["pubs"])):
+            why = guard(code, list(p), current)
+            if why:
+                problems.append(f"{list(p)} من {sorted(r['pubs'])}: مرفوض، {why}")
+            elif len(r["pubs"]) < MIN_SOURCES:
+                problems.append(f"{list(p)} من {sorted(r['pubs'])}: مصدر واحد بس، ننتظر التأكيد")
+            elif prices is None:
+                prices, source = list(p), r["link"]
+        if prices and len([1 for p in readings if not guard(code, list(p), current)
+                           and len(readings[p]["pubs"]) >= MIN_SOURCES]) > 1:
+            # مصدرين يقولون رقم، ومصدرين ثانيين يقولون رقم غيره: ما ننشر شي
+            problems.append("قراءات مؤكدة متعارضة، ما نشرنا شي")
+            prices = None
+
         if not prices:
-            if found and code != "AE":
-                # لقينا خبر بس ما قدرنا نقرا الأرقام بثقة: تنبيه لسعيد
+            # ما في شي مؤكد: لا ملف ولا إشعار. نفتح تنبيه لسعيد (الإمارات بعد، كانت مستثناة وفاتنا ديسمبر)
+            # (أو دخل الشهر الجديد وما لقينا شي أبدًا = الإعلان فاتنا)
+            if found or readings or (cfg["days"] != "monthly_mid" and now.day <= 3):
                 title = f"⛽ {code} أسعار {label}: شيّك بعينك"
                 lst = gh("issue", "list", "--state", "all", "--search", title, "--json", "title")
                 if title not in (lst.stdout or ""):
-                    body = "الروبوت لقى الخبر بس ما تأكد من الأرقام:\n" + "\n".join(f"- [{a}]({b})" for a, b in found[:3])
-                    body += f"\n\nعدّل الملف `{cfg['file']}` بيدك."
+                    body = "الروبوت ما قدر يأكد الأرقام من مصدرين، فما نشر شي وما أرسل إشعار.\n"
+                    if problems:
+                        body += "\n" + "\n".join("- " + x for x in problems) + "\n"
+                    body += "\nالأخبار:\n" + "\n".join(f"- [{a}]({b})" for a, b, _ in found[:5])
+                    body += f"\n\nتأكد من مصدرين وعدّل الملف `{cfg['file']}` بيدك."
                     gh("issue", "create", "--title", title, "--body", body)
             continue
 
@@ -268,8 +335,12 @@ def main():
                 out[k] = v
                 if old is not None:
                     out["prev_" + k] = old
-        if "poll_closed" in data:
-            out["poll_closed"] = data["poll_closed"]
+        # الحقول الإضافية (مثل diesel_card لعُمان) نحافظ عليها؛ التطبيقات القديمة تتجاهلها
+        for k, v in data.items():
+            if k not in out and k not in KEYS and not k.startswith("prev_") and k not in ("verified", "checked", "source", "month"):
+                out[k] = v
+        out["verified"] = True   # عدّى المصدرين والحارس
+        out["checked"] = now.strftime("%Y-%m-%d")
         with open(cfg["file"], "w", encoding="utf-8") as f:
             json.dump(out, f, ensure_ascii=False, indent=2)
 

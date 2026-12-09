@@ -1,8 +1,14 @@
 {
-  "month": "نوفمبر 2026",
-  "source": "approx",
-  "super98": 0.362,
-  "special95": 0.247,
-  "eplus91": 0.222,
-  "diesel": 0.229
+  "month": "ديسمبر 2026",
+  "source": "manual-2src",
+  "super98": 0.378,
+  "special95": 0.238,
+  "eplus91": 0.218,
+  "diesel": 0.245,
+  "prev_super98": 0.41,
+  "prev_special95": 0.277,
+  "prev_eplus91": 0.235,
+  "prev_diesel": 0.26,
+  "verified": true,
+  "checked": "2026-12-10"
 }

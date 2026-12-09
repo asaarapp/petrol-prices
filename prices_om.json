@@ -1,7 +1,10 @@
 {
-  "month": "نوفمبر 2026",
-  "source": "approx",
+  "month": "ديسمبر 2026",
+  "source": "manual-2src",
   "special95": 0.239,
   "eplus91": 0.229,
-  "diesel": 0.258
+  "diesel": 0.444,
+  "diesel_card": 0.258,
+  "verified": false,
+  "checked": "2026-12-10"
 }
