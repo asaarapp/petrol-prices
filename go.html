@@ -26,11 +26,14 @@
 // صفحة تحويل روابط المشاركة: لا تجمع أي بيانات، ولا تستخدم كوكيز ولا أدوات تتبع.
 (function () {
   var APPS = {
-    petrol:   { pkg:"com.saeed.petrolprices",   icon:"store/petrol-icon-512.png",   ar:"أسعار البترول",  en:"Petrol Prices",   ios:"" },
-    gold:     { pkg:"com.saeed.goldprices",     icon:"store/gold-icon-512.png",     ar:"أسعار الذهب",    en:"Gold Prices",     ios:"" },
-    currency: { pkg:"com.saeed.currencyprices", icon:"store/currency-icon-512.png", ar:"أسعار العملات",  en:"Currency Prices", ios:"" },
-    products: { pkg:"com.saeed.productprices",  icon:"store/products-icon-512.png", ar:"أسعار المنتجات", en:"Grocery Prices",  ios:"" },
-    jamiya:   { pkg:"com.saeed.jamiya",         icon:"store/jamiya-icon-512.png",   ar:"الجمعية",        en:"Jamiya",          ios:"" }
+    petrol:   { pkg:"com.saeed.petrolprices",   icon:"store/petrol-icon-512.png",   ar:"أسعار البترول",  en:"Petrol Prices",   ios:"https://apps.apple.com/app/id6839635531" },
+    gold:     { pkg:"com.saeed.goldprices",     icon:"store/gold-icon-512.png",     ar:"أسعار الذهب",    en:"Gold Prices",     ios:"https://apps.apple.com/app/id6839636032" },
+    currency: { pkg:"com.saeed.currencyprices", icon:"store/currency-icon-512.png", ar:"أسعار العملات",  en:"Currency Prices", ios:"https://apps.apple.com/app/id6839636303" },
+    products: { pkg:"com.saeed.productprices",  icon:"store/products-icon-512.png", ar:"أسعار المنتجات", en:"Grocery Prices",  ios:"https://apps.apple.com/app/id6839636686" },
+    jamiya:   { pkg:"com.saeed.jamiya",         icon:"store/jamiya-icon-512.png",   ar:"الجمعية",        en:"Jamiya",          ios:"https://apps.apple.com/app/id6839636919" },
+    familytree: { pkg:"com.saeed.familytree", icon:"store/familytree-icon-512.png", ar:"شجرة العائلة", en:"Family Tree", ios:"https://apps.apple.com/app/id6840749449" },
+    wheel:    { pkg:"", icon:"store/dev-icon-512.png", ar:"عين الصقور", en:"Falcons' Eye", ios:"https://apps.apple.com/app/id6843284269" },
+    drones:   { pkg:"", icon:"store/dev-icon-512.png", ar:"برج الصقور", en:"Falcons' Tower", ios:"https://apps.apple.com/app/id6842671566" }
   };
   var q = new URLSearchParams(location.search);
   var app = APPS[q.get("a")] || APPS.petrol;
@@ -45,7 +48,7 @@
   var ar = /^ar/i.test(navigator.language || "ar");
 
   // أندرويد: تحويل مباشر إلى Google Play
-  if (isAndroid) { location.replace(play); }
+  if (isAndroid && app.pkg) { location.replace(play); }
 
   var t = ar ? {
     sub: "تطبيق من عائلة تطبيقات «أسعار»",
