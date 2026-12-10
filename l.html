@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>قائمة شراء — اضغط لإضافتها إلى تطبيق أسعار المنتجات</title>
+<meta name="description" content="قائمة شراء — اضغط لإضافتها إلى تطبيق أسعار المنتجات">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="أسعار المنتجات">
+<meta property="og:title" content="قائمة شراء — اضغط لإضافتها إلى تطبيق أسعار المنتجات">
+<meta property="og:description" content="اضغط الرابط لإضافة القائمة إلى تطبيق أسعار المنتجات.">
+<meta property="og:image" content="https://asaarapp.github.io/petrol-prices/store/products-icon-512.png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta property="og:url" content="https://asaarapp.github.io/petrol-prices/l.html">
+<meta name="twitter:card" content="summary">
+<style>
+  :root { --bg:#ffffff; --fg:#111827; --muted:#6b7280; --card:#f3f4f6; --btn:#1a73e8; --line:#e5e7eb; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0b1220; --fg:#f9fafb; --muted:#9ca3af; --card:#1f2937; --line:#374151; } }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--fg); font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
+         display:flex; min-height:100vh; align-items:center; justify-content:center; padding:24px 16px; text-align:center }
+  .box { max-width:420px; width:100% }
+  img { width:96px; height:96px; border-radius:22px; box-shadow:0 6px 20px rgba(0,0,0,.15) }
+  h1 { font-size:24px; margin:16px 0 10px }
+  p { color:var(--muted); font-size:16px; line-height:1.6; margin:6px 0 14px }
+  ul { list-style:none; margin:0 0 16px; padding:6px 14px; background:var(--card); border-radius:14px; text-align:start }
+  li { font-size:17px; padding:10px 0; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:12px }
+  li:last-child { border-bottom:0 }
+  li .q { color:var(--muted); font-weight:700 }
+  a.btn { display:block; background:var(--btn); color:#fff; text-decoration:none; font-weight:700; font-size:18px;
+          padding:15px 18px; border-radius:14px; margin:10px 0 }
+  a.alt { display:block; background:var(--card); color:var(--fg); text-decoration:none; font-weight:700; font-size:16px;
+          padding:13px 18px; border-radius:14px; margin:8px 0 }
+  h2 { font-size:16px; color:var(--muted); font-weight:600; margin:22px 0 6px }
+</style>
+</head>
+<body>
+<div class="box" id="box"></div>
+<script>
+// صفحة القائمة المشتركة: القائمة في جزء الرابط بعد # فلا تصل إلى أي خادم.
+// لا تجمع أي بيانات، ولا تستخدم كوكيز ولا أدوات تتبع ولا ملفات خارجية.
+(function () {
+  var IOS = "https://apps.apple.com/app/id6839636686";
+  var PLAY = "https://play.google.com/store/apps/details?id=com.saeed.productprices";
+  var ar = /^ar/i.test(navigator.language || "ar");
+  if (!ar) { document.documentElement.lang = "en"; document.documentElement.dir = "ltr"; }
+  var t = ar ? {
+    title: "قائمة شراء",
+    empty: "لا يحتوي هذا الرابط على منتجات.",
+    add: "أضفها إلى تطبيق أسعار المنتجات",
+    hint: "إذا لم يُفتح التطبيق فانسخ الرسالة كلها ثم افتح التطبيق، وستظهر لك بطاقة اللصق.",
+    noApp: "ليس لديك التطبيق؟",
+    ios: "تحميل من App Store",
+    play: "التحميل من Google Play"
+  } : {
+    title: "Shopping list",
+    empty: "This link has no products.",
+    add: "Add it to the Product Prices app",
+    hint: "If the app does not open, copy the whole message, then open the app and tap Paste.",
+    noApp: "Don't have the app?",
+    ios: "Download on the App Store",
+    play: "Get it on Google Play"
+  };
+
+  // base64url (بلا =) ← نص UTF-8 ← أسطر «الاسم|العدد»
+  var payload = (location.hash || "").replace(/^#/, "");
+  if (!/^[A-Za-z0-9_-]*$/.test(payload)) payload = "";
+  var items = [];
+  try {
+    if (payload) {
+      var b64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+      while (b64.length % 4) b64 += "=";
+      var bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var text = new TextDecoder("utf-8").decode(bytes);
+      text.split("\n").slice(0, 60).forEach(function (line) {
+        line = line.trim(); if (!line) return;
+        var bar = line.lastIndexOf("|"), name = line, q = 0;
+        if (bar > 0 && /^\s*\d+(\.\d+)?\s*$/.test(line.slice(bar + 1))) { name = line.slice(0, bar).trim(); q = parseFloat(line.slice(bar + 1)); }
+        if (name) items.push({ n: name.slice(0, 80), q: q });
+      });
+    }
+  } catch (e) { items = []; }
+
+  var box = document.getElementById("box");
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; box.appendChild(e); return e; }
+  function link(cls, href, text) { var a = el("a", cls, text); a.href = href; a.rel = "noopener"; return a; }
+
+  var img = el("img"); img.src = "store/products-icon-512.png"; img.alt = "";
+  el("h1", null, t.title);
+  if (!items.length) {
+    el("p", null, t.empty);
+  } else {
+    var ul = el("ul");
+    items.forEach(function (it) {
+      var li = document.createElement("li");
+      var n = document.createElement("span"); n.textContent = it.n; li.appendChild(n);
+      if (it.q > 1) {
+        var q = document.createElement("span"); q.className = "q";
+        q.textContent = ar ? String(it.q).replace(/[0-9]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩"[d]; }) : String(it.q);
+        li.appendChild(q);
+      }
+      ul.appendChild(li);
+    });
+    link("btn", "productsuae://list#" + payload, t.add);
+    el("p", null, t.hint);
+  }
+  el("h2", null, t.noApp);
+  link("alt", IOS, t.ios);
+  link("alt", PLAY, t.play);
+})();
+</script>
+</body>
+</html>
