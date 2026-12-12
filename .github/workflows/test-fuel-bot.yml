@@ -1,7 +1,8 @@
 name: Test fuel bot (dry run)
 
-# Offline unit tests (replays of real announcements) + one live dry run: reads the real sources,
-# prints what it would do, writes nothing, pushes nothing, opens no issue.
+# Offline unit tests (replays of real announcements) + the month-change SIMULATION (fake fixture through
+# the whole pipeline in a temp folder: no commit, no push to phones, no issue) + a live probe of the
+# official channels from GitHub's network + one live dry run (reads real sources, writes nothing).
 on:
   push:
     branches: ["fuel-*"]
@@ -14,13 +15,15 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Install tools
-        run: pip install requests xlrd
+        run: pip install requests xlrd google-auth
       - name: Unit tests
         run: python3 -m unittest -v scripts/test_auto_prices.py scripts/test_oil.py
+      - name: Month-change simulation (FAKE prices, temp folder only)
+        run: python3 -u scripts/auto_prices.py --simulate scripts/fixtures/*.json --out sim-report
       - name: Data files are valid
         run: |
           python3 - <<'EOF'
@@ -30,11 +33,26 @@ jobs:
           for code, cfg in a.COUNTRIES.items():
               d = json.load(open(cfg["file"], encoding="utf-8"))
               assert a.file_period(d), (code, "no period")
-              for k in ("period", "cadence", "checked_at", "month"):
+              for k in ("period", "cadence", "checked_at", "month", "effective_from"):
                   assert k in d, (code, "missing", k)
               vals = [d.get(k) for k in a.KEYS]
-              assert a.guard(code, vals, [None] * 4) is None, (code, a.guard(code, vals, [None] * 4))
-              print(code, d["month"], d["period"], vals, "verified", d.get("verified"), d.get("unverified_grades"))
+              assert a.hard_guard(code, vals) is None, (code, a.hard_guard(code, vals))
+              print(code, d["month"], d["period"], vals, "from", d.get("effective_from"), "verified", d.get("verified"))
+          EOF
+      - name: Live probe of the official channels (read only)
+        run: |
+          python3 - <<'EOF'
+          import sys
+          sys.path.insert(0, "scripts")
+          import auto_prices as a
+          for code, cfg in a.COUNTRIES.items():
+              for src in cfg.get("official", []):
+                  page = a.fetch(src["url"])
+                  n = len(a.telegram_posts(page, max_age_h=24 * 90)) if src["kind"] == "telegram" else len(a.rss_items(page, max_age_h=24 * 7))
+                  print(f"{code} {src['pub']:18} {src['kind']:8} bytes={len(page):7} items={n}")
+              for url in cfg.get("primary_pages", []):
+                  t = a.clean(a.fetch(url))
+                  print(f"{code} primary page bytes={len(t)} month={a.primary_page_month(t)} {url}")
           EOF
       - name: Live dry run (real sources, no writes)
         env:
@@ -42,3 +60,9 @@ jobs:
         run: python3 -u scripts/auto_prices.py --dry
       - name: Live oil fetch (temp file only)
         run: cp oil.json /tmp/oil.json && python3 -u scripts/oil.py /tmp/oil.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fuel-simulation-report
+          path: sim-report/
+          if-no-files-found: ignore
