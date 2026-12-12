@@ -80,6 +80,20 @@ class Calibration(unittest.TestCase):
         self.assertAlmostEqual(c["ratio"]["22"], 0.9259, places=4)
         self.assertIsNone(g.calibrate(obs[:2], [], 3.6725))
 
+    def test_saudi_default_is_pure_purity(self):
+        uae = dict(g.DEFAULT_CAL)
+        sa = g.pick_cal("SA", None, uae)            # a stale copied UAE default must not stick for SA
+        self.assertEqual(sa["p24"], 0.0)
+        self.assertEqual(sa["ratio"], {"22": 0.9167, "21": 0.875, "18": 0.75})
+        spot = 3731.42                                # audit example: 21K must be ~393.64 SAR, not 407
+        g21 = spot / g.OZ * 3.75 * (1 + sa["p24"]) * sa["ratio"]["21"]
+        self.assertAlmostEqual(g21, 393.64, delta=0.1)
+        self.assertEqual(g.pick_cal("AE", None, None), g.DEFAULT_CAL)   # other countries unchanged
+        self.assertEqual(g.pick_cal("KW", None, None)["p24"], 0.019)
+        real = {"p24": 0.004, "ratio": {"21": 0.876}, "n": 3, "at": "2026-12-20"}
+        self.assertEqual(g.pick_cal("SA", None, real), real)            # real readings still win
+        self.assertEqual(g.pick_cal("SA", {"p24": 0.01, "n": 4}, real)["n"], 4)
+
     def test_spot_from_log(self):
         log = [[int(ts("2026-12-11T15:00:00Z")), 3700.0], [int(ts("2026-12-11T15:05:00Z")), 3690.0]]
         self.assertEqual(g.spot_at(log, ts("2026-12-11T15:04:00Z")), 3690.0)

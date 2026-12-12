@@ -34,6 +34,15 @@ AED_PER_USD = 3.6725
 PEGS = {"AED": 3.6725, "SAR": 3.75, "QAR": 3.64, "BHD": 0.376, "OMR": 0.3845}
 COUNTRY_CUR = {"AE": "AED", "SA": "SAR", "QA": "QAR", "BH": "BHD", "OM": "OMR", "KW": "KWD"}
 DEFAULT_CAL = {"p24": 0.019, "ratio": {"22": 0.9259, "21": 0.8879, "18": 0.7611}, "n": 0, "at": None}
+# Per-country defaults until calibration.json holds >= 3 real board readings for that country.
+# SA: Saudi daily quotes are pure spot x purity, no shop premium (Saudi audit 12 Dec 2026: 24K/21K = 0.8759).
+COUNTRY_DEFAULT_CAL = {
+    "SA": {"p24": 0.0, "ratio": {"22": 0.9167, "21": 0.875, "18": 0.75}, "n": 0, "at": None},
+}
+
+
+def default_cal(cc):
+    return dict(COUNTRY_DEFAULT_CAL.get(cc) or DEFAULT_CAL)
 LIVE_BRANCH = os.environ.get("LIVE_BRANCH") or ("live" if botlib.ON_MAIN else "live-test")
 FORCE_OPEN = False
 
@@ -191,7 +200,7 @@ def spot_at(log, ts, tol=600):
     return best[1] if best and abs(best[0] - ts) <= tol else None
 
 
-def calibrate(observations, log, per_usd):
+def calibrate(observations, log, per_usd, cc="AE"):
     """observations: [{"at": iso, "b24": .., "b22": .., "b21": .., "b18": ..}] read by a person from public boards."""
     pts = []
     for o in observations:
@@ -209,8 +218,18 @@ def calibrate(observations, log, per_usd):
         r = [o[f"b{k}"] / o["b24"] for _, o in pts if o.get(f"b{k}")]
         if len(r) >= 3:
             ratio[k] = round(statistics.median(r), 4)
-    return {"p24": round(prem, 4), "ratio": ratio or DEFAULT_CAL["ratio"], "n": len(pts),
+    return {"p24": round(prem, 4), "ratio": ratio or default_cal(cc)["ratio"], "n": len(pts),
             "at": max(o["at"] for _, o in pts)[:10]}
+
+
+def pick_cal(cc, fresh, prev):
+    """A fresh calibration wins; else the previous one only if it came from real readings (n >= 3);
+    else the country's own default (an old copied default must never stick, e.g. UAE values for SA)."""
+    if fresh:
+        return fresh
+    if prev and (prev.get("n") or 0) >= 3:
+        return prev
+    return default_cal(cc)
 
 
 def load(path, default):
@@ -248,8 +267,8 @@ def tick(state, now=None):
         state["log"] = [r for r in state.get("log", []) if now - r[0] <= 8 * 86400] + [[int(now), round(c["usd"], 2)]]
     cal_obs = load("calibration.json", {}).get("observations", {})
     kwd = (kwd_rate() if (not prev.get("kwd") or (market == "open" and int(now) % 3600 < 300)) else None) or prev.get("kwd")
-    cal = {cc: (calibrate(obs, state.get("log", []), PEGS.get(COUNTRY_CUR.get(cc, "")) or kwd or 0.307)
-                or (prev.get("cal") or {}).get(cc) or DEFAULT_CAL) for cc, obs in cal_obs.items()}
+    cal = {cc: pick_cal(cc, calibrate(obs, state.get("log", []), PEGS.get(COUNTRY_CUR.get(cc, "")) or kwd or 0.307, cc),
+                        (prev.get("cal") or {}).get(cc)) for cc, obs in cal_obs.items()}
     at_ms = int(c["at"] * 1000) if c else prev.get("at")
     if at_ms and market != "open":
         at_ms = min(at_ms, int(last_open_ts(now) * 1000))
