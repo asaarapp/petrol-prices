@@ -1,0 +1,111 @@
+{
+ "app": "petrol",
+ "data": [
+  {
+   "file": "prices.json",
+   "country": "AE",
+   "url": "https://raw.githubusercontent.com/asaarapp/petrol-prices/main/prices.json",
+   "period": "2026-12",
+   "expected_period": "2026-12",
+   "checked_at": "2026-12-12T15:24:27+04:00",
+   "age_min": 181.6,
+   "limit_min": 360,
+   "fresh": true,
+   "verified": true,
+   "unverified_grades": []
+  },
+  {
+   "file": "prices_sa.json",
+   "country": "SA",
+   "url": "https://raw.githubusercontent.com/asaarapp/petrol-prices/main/prices_sa.json",
+   "period": "2026-12",
+   "expected_period": "2026-12",
+   "checked_at": "2026-12-12T14:24:27+03:00",
+   "age_min": 181.6,
+   "limit_min": 360,
+   "fresh": true,
+   "verified": true,
+   "unverified_grades": []
+  },
+  {
+   "file": "prices_qa.json",
+   "country": "QA",
+   "url": "https://raw.githubusercontent.com/asaarapp/petrol-prices/main/prices_qa.json",
+   "period": "2026-12",
+   "expected_period": "2026-12",
+   "checked_at": "2026-12-12T14:24:27+03:00",
+   "age_min": 181.6,
+   "limit_min": 360,
+   "fresh": true,
+   "verified": true,
+   "unverified_grades": []
+  },
+  {
+   "file": "prices_om.json",
+   "country": "OM",
+   "url": "https://raw.githubusercontent.com/asaarapp/petrol-prices/main/prices_om.json",
+   "period": "2026-12",
+   "expected_period": "2026-12",
+   "checked_at": "2026-12-12T15:24:27+04:00",
+   "age_min": 181.6,
+   "limit_min": 360,
+   "fresh": true,
+   "verified": true,
+   "unverified_grades": [
+    "special95",
+    "eplus91"
+   ]
+  },
+  {
+   "file": "prices_kw.json",
+   "country": "KW",
+   "url": "https://raw.githubusercontent.com/asaarapp/petrol-prices/main/prices_kw.json",
+   "period": "2026-10",
+   "expected_period": "2026-10",
+   "checked_at": "2026-12-12T14:24:27+03:00",
+   "age_min": 181.6,
+   "limit_min": 360,
+   "fresh": true,
+   "verified": false,
+   "unverified_grades": [
+    "super98"
+   ]
+  },
+  {
+   "file": "prices_bh.json",
+   "country": "BH",
+   "url": "https://raw.githubusercontent.com/asaarapp/petrol-prices/main/prices_bh.json",
+   "period": "2026-12",
+   "expected_period": "2026-12",
+   "checked_at": "2026-12-12T14:24:27+03:00",
+   "age_min": 181.6,
+   "limit_min": 360,
+   "fresh": true,
+   "verified": true,
+   "unverified_grades": []
+  },
+  {
+   "file": "oil.json",
+   "url": "https://raw.githubusercontent.com/asaarapp/petrol-prices/main/oil.json",
+   "price_date": "2026-12-08",
+   "checked_at": "2026-12-12T06:56:41Z",
+   "age_min": 449.4,
+   "limit_min": 1800,
+   "fresh": true,
+   "verified": true
+  }
+ ],
+ "sources": {},
+ "generated_at": "2026-12-12T14:26:05Z",
+ "selfcheck": {
+  "at": "2026-12-12T06:56:56Z",
+  "ref": "price-setter pages where available",
+  "SA": {
+   "ok": null,
+   "note": "page does not state the file's month (normal right after a new list)"
+  },
+  "ok": true
+ },
+ "open_problems": [],
+ "overall": "ok"
+}

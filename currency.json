@@ -1,0 +1,37 @@
+{
+ "app": "currency",
+ "data": [
+  {
+   "file": "fx.json",
+   "url": "https://raw.githubusercontent.com/asaarapp/petrol-prices/main/fx.json",
+   "price_date": "2026-12-11",
+   "checked_at": "2026-12-12T11:52:43Z",
+   "age_min": 153.4,
+   "limit_min": 180,
+   "fresh": true,
+   "verified": true,
+   "held": [],
+   "xcheck": {
+    "ref": "second-provider",
+    "n": 17,
+    "max_dev_pct": 0.3,
+    "max_dev_code": "ILS",
+    "over_tol": [],
+    "ref_date": "2026-12-11"
+   }
+  }
+ ],
+ "sources": {},
+ "generated_at": "2026-12-12T14:26:05Z",
+ "selfcheck": {
+  "at": "2026-12-12T06:56:56Z",
+  "ref": "ECB euro reference rates",
+  "ref_date": "2026-12-11",
+  "ok": true,
+  "n": 18,
+  "max_abs_dev_pct": 0.3,
+  "over": {}
+ },
+ "open_problems": [],
+ "overall": "ok"
+}

@@ -1,0 +1,55 @@
+{
+ "app": "gold",
+ "data": [
+  {
+   "file": "gold-live.json",
+   "url": "https://raw.githubusercontent.com/asaarapp/petrol-prices/live/gold-live.json",
+   "price_time": "2026-12-11T22:00:00Z",
+   "checked_at": "2026-12-12T14:26:04Z",
+   "age_min": 986.1,
+   "limit_min": null,
+   "fresh": true,
+   "verified": true,
+   "sources_agreeing": 0,
+   "confidence": "closed"
+  },
+  {
+   "file": "gold.json",
+   "url": "https://raw.githubusercontent.com/asaarapp/petrol-prices/main/gold.json",
+   "price_time": "2026-12-12T03:27:00Z",
+   "checked_at": null,
+   "age_min": 659.1,
+   "limit_min": null,
+   "fresh": true,
+   "verified": null
+  }
+ ],
+ "sources": {
+  "gold-api": {
+   "last_ok": "2026-12-12T06:55:23Z",
+   "last_fail": null
+  },
+  "xaus": {
+   "last_ok": "2026-12-12T06:55:23Z",
+   "last_fail": null
+  },
+  "sq": {
+   "last_ok": "2026-12-12T06:55:23Z",
+   "last_fail": null
+  }
+ },
+ "market": "weekend",
+ "generated_at": "2026-12-12T14:26:05Z",
+ "selfcheck": {
+  "at": "2026-12-12T06:56:56Z",
+  "ref": "published UAE retail board",
+  "ok": true,
+  "board24": 449.75,
+  "estimate24": 448.95,
+  "err_pct": -0.18,
+  "spot": 3731.42,
+  "p24": 0.019
+ },
+ "open_problems": [],
+ "overall": "ok"
+}

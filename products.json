@@ -1,0 +1,22 @@
+{
+ "app": "products",
+ "data": [],
+ "note": "no server data: prices are entered by users; the app looks products up directly",
+ "generated_at": "2026-12-12T14:26:05Z",
+ "selfcheck": {
+  "at": "2026-12-12T06:56:56Z",
+  "ref": "endpoints the app uses",
+  "product_db": true,
+  "pages": {
+   "products-privacy.html": true,
+   "products-terms.html": false,
+   "l.html": true,
+   "go.html": true
+  },
+  "ok": false
+ },
+ "open_problems": [
+  "تنبيه بيانات: صفحات تطبيق المنتجات لا تفتح"
+ ],
+ "overall": "attention"
+}

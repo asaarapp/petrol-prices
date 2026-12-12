@@ -1,0 +1,60 @@
+{
+ "dispatched": {
+  "fx.yml": "2026-12-12T10:38:41Z",
+  "oil.yml": "2026-12-12T06:55:28Z",
+  "watchdog.yml": "2026-12-12T13:10:23Z",
+  "auto-prices.yml": "2026-12-12T11:24:07Z"
+ },
+ "fails": {
+  "products_pages": 2
+ },
+ "selfcheck_at": "2026-12-12T06:56:56Z",
+ "selfcheck": {
+  "gold": {
+   "at": "2026-12-12T06:56:56Z",
+   "ref": "published UAE retail board",
+   "ok": true,
+   "board24": 449.75,
+   "estimate24": 448.95,
+   "err_pct": -0.18,
+   "spot": 3731.42,
+   "p24": 0.019
+  },
+  "currency": {
+   "at": "2026-12-12T06:56:56Z",
+   "ref": "ECB euro reference rates",
+   "ref_date": "2026-12-11",
+   "ok": true,
+   "n": 18,
+   "max_abs_dev_pct": 0.3,
+   "over": {}
+  },
+  "petrol": {
+   "at": "2026-12-12T06:56:56Z",
+   "ref": "price-setter pages where available",
+   "SA": {
+    "ok": null,
+    "note": "page does not state the file's month (normal right after a new list)"
+   },
+   "ok": true
+  },
+  "products": {
+   "at": "2026-12-12T06:56:56Z",
+   "ref": "endpoints the app uses",
+   "product_db": true,
+   "pages": {
+    "products-privacy.html": true,
+    "products-terms.html": false,
+    "l.html": true,
+    "go.html": true
+   },
+   "ok": false
+  }
+ },
+ "needs": {
+  "products_pages": 2
+ },
+ "titles": {
+  "products_pages": "تنبيه بيانات: صفحات تطبيق المنتجات لا تفتح"
+ }
+}
