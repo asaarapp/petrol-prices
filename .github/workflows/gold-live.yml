@@ -1,0 +1,51 @@
+name: Gold live (5-min spot + heartbeat)
+
+# Design: ACCURACY.md §7 + RELIABILITY.md (12 Dec 2026).
+#  • One run loops for ~5.5 h: every 5 min while the New York market is open (3 sources, median, 0.5 % outlier
+#    reject), every 15 min when it is closed (no spot calls). Output: branch `live` (one orphan commit).
+#  • Once an hour (market open) it also writes gold.json on main; every 15 min it runs the watchdog
+#    (scripts/watchdog.py) that restarts any other stale bot and keeps the status files.
+#  • At the end it re-dispatches itself → an endless chain. Public repo → minutes are free; job limit 6 h.
+#  • The crons are only a WATCHDOG for the chain. With `concurrency` a cron that fires during a loop waits
+#    as the single pending run and simply continues the chain.
+on:
+  schedule:
+    - cron: "7,27,47 * * * *"
+    - cron: "13,33,53 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # live branch, gold.json, status branch
+  actions: write    # re-dispatch itself and stale bots
+  issues: write     # data-health issues (watchdog)
+
+concurrency:
+  group: gold-live-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: pip install -q requests google-auth
+
+      - name: Tests
+        run: python3 -m unittest -q scripts/test_gold_live.py scripts/test_reliability.py
+
+      - name: Loop
+        id: loop
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          FIREBASE_KEY: ${{ github.ref_name == 'main' && secrets.FIREBASE_SERVICE_ACCOUNT || '' }}
+        run: python3 -u scripts/gold_live.py --loop 330 --every 300
+
+      - name: Chain next run
+        if: always() && steps.loop.outputs.chain == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run gold-live.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" || echo "dispatch failed, the watchdog crons will restart the chain"

@@ -1,0 +1,33 @@
+name: Test data bots (temp branch)
+
+# Runs on pushes to reliability-* branches: unit tests, then real-source dry runs. The only write is the
+# test output branches live-test / status-test (never `live`, `status` or main). No push, no issue, no dispatch.
+on:
+  push:
+    branches: ["reliability-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: pip install -q requests google-auth xlrd
+      - name: Unit tests
+        run: python3 -m unittest -v scripts/test_gold_live.py scripts/test_reliability.py scripts/test_auto_prices.py scripts/test_oil.py
+      - name: Gold live, one real tick (market forced open) → live-test branch
+        run: python3 -u scripts/gold_live.py --once --force-open --no-hourly --no-watchdog
+      - name: gold.json dry run (real sources)
+        run: python3 -u scripts/gold_hourly.py --dry --force-open
+      - name: Currency dry run (real sources + ECB cross-check)
+        run: python3 -u scripts/fx.py --dry
+      - name: Watchdog dry run with the daily self-check (real references)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: python3 -u scripts/watchdog.py --dry --daily

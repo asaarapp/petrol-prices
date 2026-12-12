@@ -1,0 +1,39 @@
+name: Watchdog (self-healing + health)
+
+# Every 15 min (two staggered crons, because GitHub drops many scheduled runs): restarts the gold-live
+# heartbeat chain if it stopped, re-dispatches any bot whose file is stale, writes status/*.json, runs the
+# daily self-check against independent references and opens/closes deduplicated data-health issues.
+# The gold-live loop runs the same check every 15 min, so the two watch each other.
+on:
+  schedule:
+    - cron: "4,19,34,49 * * * *"
+    - cron: "11,41 * * * *"
+  workflow_dispatch:
+    inputs:
+      daily:
+        description: "Run the daily self-check now"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+  issues: write
+
+concurrency:
+  group: watchdog-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: pip install -q requests
+      - name: Check and heal
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: python3 -u scripts/watchdog.py ${{ inputs.daily && '--daily' || '' }}
