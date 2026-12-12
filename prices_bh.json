@@ -10,5 +10,10 @@
   "prev_eplus91": 0.235,
   "prev_diesel": 0.26,
   "verified": true,
-  "checked": "2026-12-10"
+  "period": "2026-12",
+  "cadence": "monthly",
+  "effective_from": "2026-12-02",
+  "next_window": "2027-01-01",
+  "checked_at": "2026-12-12T08:10:00+03:00",
+  "checked": "2026-12-12"
 }

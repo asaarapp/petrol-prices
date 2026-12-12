@@ -9,5 +9,12 @@
   "prev_special95": 4.04,
   "prev_eplus91": 3.97,
   "prev_diesel": 4.75,
-  "poll_closed": "2026-12"
+  "poll_closed": "2026-12",
+  "verified": true,
+  "period": "2026-12",
+  "cadence": "monthly",
+  "effective_from": "2026-12-01",
+  "next_window": "2026-12-31",
+  "checked_at": "2026-12-12T09:10:00+04:00",
+  "checked": "2026-12-12"
 }

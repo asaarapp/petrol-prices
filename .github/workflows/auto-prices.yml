@@ -1,16 +1,20 @@
 name: Auto fuel prices (all Gulf countries)
 
+# Why this survives GitHub's cron throttling (Dec 2026: only 5 runs in 3 days around the Saudi review):
+#  • Inside an announcement window a run does not tick once and exit: it keeps ticking (5 min in the hot
+#    part of a window, 15 min otherwise) for up to 5.5 h, then re-dispatches itself (endless chain while
+#    any window is open). Public repo → minutes are free; job limit is 6 h.
+#  • Two staggered crons every 30 min are only a WATCHDOG + daily heartbeat: if the chain breaks, the next
+#    cron GitHub manages to start restarts it. Outside windows a run is one tick (~1 min) that refreshes
+#    checked_at (max every 3 h) for files that hold the current period.
+#  • concurrency: one run at a time (a pending cron waits, then continues the chain).
+#  • Tests run first; a failing test stops the run before anything is written.
 on:
   schedule:
-    # كل ساعتين في أيام الإعلان: آخر الشهر وأوله (الإمارات، قطر، عمان، الكويت، البحرين) ونص الشهر (السعودية)
-    - cron: "15 */2 27-31 * *"
-    # ⚡ آخر أيام الشهر: كل ١٠ دقايق من الظهر لين نص الليل بتوقيت الإمارات (٨ – ٢٠ UTC)، عشان الإشعار يوصل خلال دقايق من إعلان وام
-    - cron: "*/10 8-20 28-31 * *"
-    - cron: "15 */2 1-5 * *"
-    - cron: "15 */3 9-14 * *"
+    - cron: "7,37 * * * *"
+    - cron: "22,52 * * * *"
   workflow_dispatch:
 
-# ما يشتغل نسختين مع بعض (عشان ما يوصل الإشعار مرتين)
 concurrency:
   group: auto-prices
   cancel-in-progress: false
@@ -23,14 +27,26 @@ permissions:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
+
       - name: Install tools
         run: pip install requests google-auth
-      - name: Find and apply new prices
+
+      - name: Tests
+        run: python3 -m unittest -q scripts/test_auto_prices.py
+
+      - name: Watch windows and apply confirmed prices
+        id: loop
         env:
           FIREBASE_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-        run: python3 -u scripts/auto_prices.py
+        run: python3 -u scripts/auto_prices.py --loop 330
+
+      - name: Chain next run
+        if: always() && steps.loop.outputs.chain == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run auto-prices.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" || echo "dispatch failed, the watchdog cron will restart"

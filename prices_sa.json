@@ -1,7 +1,17 @@
 {
-  "month": "نوفمبر 2026",
-  "source": "Aramco",
+  "month": "ديسمبر 2026",
+  "source": "aramco.com retail list (December 2026)",
   "special95": 2.33,
   "eplus91": 2.18,
-  "diesel": 1.79
+  "diesel": 1.79,
+  "prev_special95": 2.33,
+  "prev_eplus91": 2.18,
+  "prev_diesel": 1.79,
+  "verified": true,
+  "period": "2026-12",
+  "cadence": "monthly",
+  "effective_from": "2026-12-11",
+  "next_window": "2027-01-10",
+  "checked_at": "2026-12-12T08:10:00+03:00",
+  "checked": "2026-12-12"
 }

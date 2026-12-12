@@ -1,12 +1,12 @@
 name: Test fuel bot (dry run)
 
-# 🧪 يجرّب روبوت الأسعار كأن الملف على الشهر اللي فات، بدون ما يحفظ شي ولا يرسل إشعار
+# Offline unit tests (replays of real announcements) + one live dry run: reads the real sources,
+# prints what it would do, writes nothing, pushes nothing, opens no issue.
 on:
+  push:
+    branches: ["fuel-*"]
+    paths: ["scripts/**", ".github/workflows/test-fuel-bot.yml", "prices*.json", "history*.json"]
   workflow_dispatch:
-    inputs:
-      old_commit:
-        description: "commit فيه prices.json القديم"
-        default: "618ef35"
 
 permissions:
   contents: read
@@ -14,17 +14,31 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - name: Install tools
-        run: pip install requests
-      - name: Dry run
+        run: pip install requests xlrd
+      - name: Unit tests
+        run: python3 -m unittest -v scripts/test_auto_prices.py scripts/test_oil.py
+      - name: Data files are valid
+        run: |
+          python3 - <<'EOF'
+          import json, sys
+          sys.path.insert(0, "scripts")
+          import auto_prices as a
+          for code, cfg in a.COUNTRIES.items():
+              d = json.load(open(cfg["file"], encoding="utf-8"))
+              assert a.file_period(d), (code, "no period")
+              for k in ("period", "cadence", "checked_at", "month"):
+                  assert k in d, (code, "missing", k)
+              vals = [d.get(k) for k in a.KEYS]
+              assert a.guard(code, vals, [None] * 4) is None, (code, a.guard(code, vals, [None] * 4))
+              print(code, d["month"], d["period"], vals, "verified", d.get("verified"), d.get("unverified_grades"))
+          EOF
+      - name: Live dry run (real sources, no writes)
         env:
           DRY_RUN: "1"
-          OLD: ${{ github.event.inputs.old_commit }}
-        run: |
-          git show "$OLD:prices.json" > prices.json
-          python3 -u scripts/auto_prices.py
+        run: python3 -u scripts/auto_prices.py --dry
+      - name: Live oil fetch (temp file only)
+        run: cp oil.json /tmp/oil.json && python3 -u scripts/oil.py /tmp/oil.json
