@@ -29,15 +29,19 @@ jobs:
       - name: Tests
         run: python3 -m unittest -q scripts/test_oil.py
 
-      - name: Get Brent (EIA, public domain)
-        run: python3 -u scripts/oil.py
-
-      - name: Save
+      - name: Get Brent (EIA, public domain) and save
+        # A dispatched run checks out the commit of its trigger time, so every try rebuilds from the remote tip.
         run: |
           git config user.name "oil-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add oil.json
-          if git diff --cached --quiet; then echo "No change"; exit 0; fi
-          git commit -m "Update oil price"
-          for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 10; done
+          B="${{ github.ref_name }}"
+          for i in 1 2 3 4; do
+            git fetch -q origin "$B" && git reset -q --hard "origin/$B"
+            python3 -u scripts/oil.py || exit 1
+            git add oil.json
+            if git diff --cached --quiet; then echo "No change"; exit 0; fi
+            git commit -q -m "Update oil price"
+            git push -q origin "HEAD:$B" && exit 0
+            sleep $((5 * i))
+          done
           exit 1

@@ -87,6 +87,7 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.3
 now = datetime.datetime.utcnow() + datetime.timedelta(hours=4)   # وقت الإمارات
 today = now.strftime("%Y-%m-%d")
 DAY = [today]   # يوم السوق من المصدر نفسه (يُضبط في main)
+PENDING = []    # push messages of the last build
 
 
 def get(url, kind="json", tries=3):
@@ -488,8 +489,7 @@ def main():
     json.dump(hist, open("fx_history.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("saved", len(rates), "currencies,", len(messages), "messages")
 
-    if messages and os.environ.get("FIREBASE_KEY"):
-        send(messages)
+    PENDING[:] = messages   # sent only AFTER the commit has landed (a retry must never send twice)
 
 
 def send(messages):
@@ -509,4 +509,25 @@ def send(messages):
 
 
 if __name__ == "__main__":
-    main()
+    if "--commit" in sys.argv:
+        # idempotent: rebuild from the remote tip on every try (a dispatch checks out an older commit)
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import botlib
+
+        def build():
+            PENDING.clear()
+            try:
+                main()
+            except SystemExit:
+                pass
+            return True
+
+        if botlib.commit_regen(["fx.json", "fx_history.json"], "Currency prices update", build, bot="fx-bot"):
+            if PENDING and os.environ.get("FIREBASE_KEY") and botlib.ON_MAIN:
+                send(PENDING)
+        else:
+            sys.exit(1)
+    else:
+        main()
+        if PENDING and os.environ.get("FIREBASE_KEY") and not DRY:
+            send(PENDING)
