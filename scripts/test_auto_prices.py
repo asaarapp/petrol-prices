@@ -241,6 +241,16 @@ class MonthEnd(unittest.TestCase):
         self.assertEqual(a.target_month(C["SA"], D(2027, 1, 6, 12)), dt.date(2027, 1, 1))
         self.assertIsNone(a.target_month(C["SA"], D(2027, 1, 20, 12)))
 
+    def test_resolved_issue_titles(self):
+        dec = dt.date(2026, 12, 1)
+        self.assertTrue(a.resolved_issue("AE", C["AE"], dec, "\U0001f514 أسعار ديسمبر 2026 نزلت"))
+        self.assertTrue(a.resolved_issue("OM", C["OM"], dec, "⛽ OM أسعار ديسمبر 2026: شيّك بعينك"))
+        self.assertTrue(a.resolved_issue("BH", C["BH"], dec, "⛽ BH أسعار ديسمبر 2026: شيّك بعينك"))
+        self.assertTrue(a.resolved_issue("QA", C["QA"], dec, "مراجعة يدوية: أسعار الوقود في قطر (نوفمبر 2026)"))
+        self.assertFalse(a.resolved_issue("QA", C["QA"], dec, "مراجعة يدوية: أسعار الوقود في قطر (يناير 2027)"))   # future period stays open
+        self.assertFalse(a.resolved_issue("OM", C["OM"], dec, "⛽ BH أسعار ديسمبر 2026: شيّك بعينك"))           # other country
+        self.assertFalse(a.resolved_issue("AE", C["AE"], dec, "تنبيه بيانات: سعر النفط لم يتحدث"))
+
     def test_hot_pace(self):
         self.assertTrue(a.hot("AE", C["AE"], D(2026, 12, 31, 7)))
         self.assertTrue(a.hot("AE", C["AE"], D(2027, 1, 1, 11)))
