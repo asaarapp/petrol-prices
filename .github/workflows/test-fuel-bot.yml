@@ -49,10 +49,10 @@ jobs:
               for src in cfg.get("official", []):
                   page = a.fetch(src["url"])
                   n = len(a.telegram_posts(page, max_age_h=24 * 90)) if src["kind"] == "telegram" else len(a.rss_items(page, max_age_h=24 * 7))
-                  print(f"{code} {src['pub']:18} {src['kind']:8} bytes={len(page):7} items={n}")
+                  print(f"::notice title=probe {code}::{src['pub']} {src['kind']} bytes={len(page)} items={n}")
               for url in cfg.get("primary_pages", []):
                   t = a.clean(a.fetch(url))
-                  print(f"{code} primary page bytes={len(t)} month={a.primary_page_month(t)} {url}")
+                  print(f"::notice title=probe {code} page::bytes={len(t)} month={a.primary_page_month(t)} {url}")
           EOF
       - name: Live dry run (real sources, no writes)
         env:
