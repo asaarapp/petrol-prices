@@ -108,6 +108,13 @@ class GoldHourly(unittest.TestCase):
         self.assertFalse(ok)
 
 
+class WeekendSeed(unittest.TestCase):
+    def test_last_open_is_friday_close(self):
+        import gold_live
+        sat = dt.datetime(2026, 12, 12, 12, 0, tzinfo=dt.timezone.utc).timestamp()
+        self.assertEqual(gold_live.last_open_ts(sat), dt.datetime(2026, 12, 11, 22, 0, tzinfo=dt.timezone.utc).timestamp())
+
+
 class Board(unittest.TestCase):
     def test_board_parse(self):
         page = "<td>Ounce 3,700 3,710 3,705 3,690</td> <tr><td>24K</td><td>445.00</td><td>446.25</td><td>0</td><td>443.5</td></tr>" \

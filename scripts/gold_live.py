@@ -151,6 +151,16 @@ def market_state(ts):
     return "open"
 
 
+def last_open_ts(now):
+    """The last moment the market was open before `now` (5-min steps, at most 6 days back)."""
+    t = now - (now % 300)
+    for _ in range(6 * 288):
+        if market_state(t - 1) == "open":
+            return t
+        t -= 300
+    return now
+
+
 # ---------------------------------------------------------------- FX (KWD) and silver
 def kwd_rate():
     """USD→KWD from our own fx.json (CC0 daily data, already cross-checked by fx.py). Sanity 0.28–0.33."""
@@ -224,8 +234,10 @@ def tick(state, now=None):
             m = statistics.median(q["usd"] for q in ok)
             agree = [q for q in ok if abs(q["usd"] / m - 1) <= OUTLIER]
             if len(agree) >= 2:
+                # some feeds stamp a frozen weekend price with the current time: never claim a time after the close
                 c = {"usd": statistics.median(q["usd"] for q in agree), "used": [q["src"] for q in agree],
-                     "rejected": [q["src"] for q in ok if q not in agree], "at": min(q["at"] for q in agree),
+                     "rejected": [q["src"] for q in ok if q not in agree],
+                     "at": min(min(q["at"] for q in agree), last_open_ts(now)),
                      "conf": "high" if len(agree) >= 3 else "medium"}
     if c:
         state["last"] = c["usd"]
