@@ -119,6 +119,7 @@ def main(path="oil.json"):
         if eia and max(eia)[0] > max(fred)[0]:
             rows = eia
     out = build(rows)
+    out["checked_at"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")   # watchdog freshness
     try:
         old = json.load(open(path, encoding="utf-8"))
     except Exception:

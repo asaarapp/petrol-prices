@@ -1,0 +1,13 @@
+{
+ "_how": "Boards read by a person from publicly published daily retail rates (prices are facts). Never written into app text. 'spot' = our 5-min consensus when that board was live; leave it out and the bot looks it up in spot_log.json by 'at'. Needs >=3 rows per country, else the default (p24 0.019, UAE ratios) is used.",
+ "observations": {
+  "AE": [
+   {"at": "2026-12-11T15:30:00Z", "spot": 3697.0, "b24": 445.00, "b22": 412.00, "b21": 395.25, "b18": 338.75}
+  ],
+  "SA": [],
+  "KW": [],
+  "QA": [],
+  "BH": [],
+  "OM": []
+ }
+}
