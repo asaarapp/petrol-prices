@@ -1,5 +1,9 @@
 name: Notify new prices
 
+# UAE push after a MANUAL change of prices.json (a person's push or the form workflow).
+# The fuel bot sends its own pushes (auto_prices.py: after the commit landed and the CDN serves it).
+# Same message builder as the bot: FCM conditions (new fuel_ae_{lang} + legacy prices_{lang} topics,
+# one message per phone), channel "prices", data {cc, period, effective_from, sha}.
 on:
   push:
     paths:
@@ -12,7 +16,7 @@ permissions:
 jobs:
   notify:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,78 +27,30 @@ jobs:
 
       - name: Send notification
         env:
-          FIREBASE_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_KEY: ${{ github.ref_name == 'main' && secrets.FIREBASE_SERVICE_ACCOUNT || '' }}
           EVENT: ${{ github.event_name }}
         run: |
-          python3 -u - <<'EOF'
-          import json, os, subprocess, sys, requests
-          from google.oauth2 import service_account
-          from google.auth.transport.requests import Request
+          python3 -u - <<'PY'
+          import json, os, subprocess, sys
+          sys.path.insert(0, "scripts")
+          import auto_prices as a
 
           new = json.load(open("prices.json", encoding="utf-8"))
           try:
               old = json.loads(subprocess.check_output(["git", "show", "HEAD~1:prices.json"]).decode("utf-8"))
           except Exception:
               old = {}
-
           if os.environ.get("EVENT") != "workflow_dispatch" and old.get("month") == new.get("month"):
               print("Same month, no notification")
               sys.exit(0)
-
-          AR_DIGITS = str.maketrans("0123456789.", "٠١٢٣٤٥٦٧٨٩٫")
-          AR_MONTHS = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"]
-          EN_MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"]
-          FUELS = [("super98","سوبر 98","Super 98"), ("special95","خصوصي 95","Special 95"),
-                   ("eplus91","إي بلس 91","E-Plus 91"), ("diesel","ديزل","Diesel")]
-
-          month_ar = new["month"]
-          month_en = month_ar
-          for a, e in zip(AR_MONTHS, EN_MONTHS):
-              month_en = month_en.replace(a, e)
-
-          downs = ups = 0
-          ar_parts, en_parts = [], []
-          for key, name_ar, name_en in FUELS:
-              price = new[key]
-              prev = new.get("prev_" + key)
-              arrow = ""
-              if prev is not None:
-                  if price < prev:
-                      arrow, downs = " ▼", downs + 1
-                  elif price > prev:
-                      arrow, ups = " ▲", ups + 1
-              p = f"{price:.2f}"
-              ar_parts.append(f"{name_ar}: {p}{arrow}".translate(AR_DIGITS))
-              en_parts.append(f"{name_en}: {p}{arrow}")
-
-          m_ar = month_ar.translate(AR_DIGITS)
-          if downs == 4:
-              title_ar, title_en = f"📉 أسعار {m_ar} نزلت!", f"📉 {month_en} prices are down!"
-          elif ups == 4:
-              title_ar, title_en = f"📈 أسعار {m_ar} ارتفعت", f"📈 {month_en} prices are up"
-          else:
-              title_ar, title_en = f"⛽ أسعار {m_ar} صدرت", f"⛽ {month_en} prices are out"
-
-          messages = [
-              ("prices_ar", title_ar, " • ".join(ar_parts)),
-              ("prices_en", title_en, " • ".join(en_parts)),
-          ]
-
-          info = json.loads(os.environ["FIREBASE_KEY"])
-          creds = service_account.Credentials.from_service_account_info(
-              info, scopes=["https://www.googleapis.com/auth/firebase.messaging"])
-          creds.refresh(Request())
-          url = f"https://fcm.googleapis.com/v1/projects/{info['project_id']}/messages:send"
-
-          for topic, title, body in messages:
-              r = requests.post(url, timeout=30,
-                  headers={"Authorization": "Bearer " + creds.token},
-                  json={"message": {
-                      "topic": topic,
-                      "notification": {"title": title, "body": body},
-                      "android": {"priority": "HIGH", "notification": {"channel_id": "prices"}}
-                  }})
-              print(topic, r.status_code, r.text)
-              r.raise_for_status()
-          print("Done ✅")
-          EOF
+          fp = a.file_period(new)
+          if fp is None:
+              print("prices.json has no readable period; nothing sent")
+              sys.exit(1)
+          new.setdefault("period", a.period_str(fp))
+          new.setdefault("effective_from", a.effective_from("AE", a.COUNTRIES["AE"], fp))
+          current = [new.get("prev_" + k) for k in a.KEYS]
+          sha = subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip()
+          a.wait_cdn("prices.json", new["period"])
+          a.send_messages(a.push_messages("AE", a.COUNTRIES["AE"], new, current, sha))
+          PY

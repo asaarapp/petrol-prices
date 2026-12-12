@@ -1,1 +1,1 @@
-{"note":"Verified periods only. p = [super98, special95, eplus91, diesel], null = grade not published or not verified.","months":[{"m":"2026-12","p":[null,2.33,2.18,1.79]}]}
+{"note":"Verified periods only. p = [super98, special95, eplus91, diesel], null = grade not published or not verified. e = effective from.","months":[{"m":"2026-12","p":[3.89,2.33,2.18,1.79],"e":"2026-12-01"}]}

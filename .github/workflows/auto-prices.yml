@@ -1,8 +1,8 @@
 name: Auto fuel prices (all Gulf countries)
 
 # Why this survives GitHub's cron throttling (Dec 2026: only 5 runs in 3 days around the Saudi review):
-#  • Inside an announcement window a run does not tick once and exit: it keeps ticking (5 min in the hot
-#    part of a window, 15 min otherwise) for up to 5.5 h, then re-dispatches itself (endless chain while
+#  • Inside an announcement window a run does not tick once and exit: it keeps ticking (2 min in the hot
+#    part of a window, 5 min otherwise, 1 min for an hour after an early news trigger) for up to 5.5 h, then re-dispatches itself (endless chain while
 #    any window is open). Public repo → minutes are free; job limit is 6 h.
 #  • Two staggered crons every 30 min are only a WATCHDOG + daily heartbeat: if the chain breaks, the next
 #    cron GitHub manages to start restarts it. Outside windows a run is one tick (~1 min) that refreshes

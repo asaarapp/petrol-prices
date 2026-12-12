@@ -1,0 +1,85 @@
+{
+  "name": "Month change Dec 2026 -> Jan 2027 (FAKE prices, simulation only)",
+  "about": "Runs in a temp folder via `auto_prices.py --simulate`. Nothing here is ever written to the repo files, committed, pushed to phones or filed as an issue. All January numbers are invented.",
+  "files": {
+    "prices.json": {"month": "ديسمبر 2026", "source": "x", "super98": 3.28, "special95": 3.16, "eplus91": 3.09, "diesel": 4.24,
+                    "prev_super98": 4.16, "prev_special95": 4.04, "prev_eplus91": 3.97, "prev_diesel": 4.75, "verified": true,
+                    "period": "2026-12", "cadence": "monthly", "effective_from": "2026-12-01", "next_window": "2026-12-31",
+                    "checked_at": "2026-12-26T09:10:00+04:00", "checked": "2026-12-26"},
+    "prices_sa.json": {"month": "ديسمبر 2026", "source": "x", "super98": 3.89, "special95": 2.33, "eplus91": 2.18, "diesel": 1.79,
+                       "kerosene": 1.75, "verified": true, "period": "2026-12", "cadence": "monthly", "effective_from": "2026-12-01",
+                       "checked_at": "2026-12-26T08:10:00+03:00", "checked": "2026-12-26"},
+    "prices_qa.json": {"month": "ديسمبر 2026", "source": "x", "special95": 2.1, "eplus91": 2.05, "diesel": 2.05, "verified": true,
+                       "period": "2026-12", "cadence": "monthly", "effective_from": "2026-12-01",
+                       "checked_at": "2026-12-26T08:10:00+03:00", "checked": "2026-12-26"},
+    "prices_om.json": {"month": "ديسمبر 2026", "source": "x", "special95": 0.239, "eplus91": 0.229, "diesel": 0.444, "diesel_card": 0.258,
+                       "verified": true, "period": "2026-12", "cadence": "monthly", "effective_from": "2026-12-01",
+                       "checked_at": "2026-12-26T09:10:00+04:00", "checked": "2026-12-26"},
+    "prices_kw.json": {"month": "أكتوبر 2026", "source": "x", "super98": 0.275, "special95": 0.105, "eplus91": 0.085, "diesel": 0.115,
+                       "verified": true, "period": "2026-10", "quarter": "2026-Q4", "cadence": "quarterly", "effective_from": "2026-10-01",
+                       "checked_at": "2026-12-26T08:10:00+03:00", "checked": "2026-12-26"},
+    "prices_bh.json": {"month": "ديسمبر 2026", "source": "x", "super98": 0.378, "special95": 0.238, "eplus91": 0.218, "diesel": 0.245,
+                       "verified": true, "period": "2026-12", "cadence": "monthly", "effective_from": "2026-12-02",
+                       "checked_at": "2026-12-26T08:10:00+03:00", "checked": "2026-12-26"}
+  },
+  "steps": [
+    {"at": "2026-12-27T08:00:00+04:00", "note": "watch window opens (27th): 5-min pace, nothing announced",
+     "expect": {"published": [], "pushes": 0, "issues": [], "next_tick_s": 300}},
+
+    {"at": "2026-12-31T07:30:00+04:00", "note": "last day, hot part: 2-min pace",
+     "expect": {"published": [], "pushes": 0, "issues": [], "next_tick_s": 120}},
+
+    {"at": "2026-12-31T09:52:00+04:00", "note": "a news site posts first (one non-official publisher): early trigger, nothing published, 1-min pace",
+     "pages": {
+       "https://www.khaleejtimes.com/stories.rss": "<rss><channel><item><title>UAE petrol, diesel prices for January 2027 announced</title><link>https://www.khaleejtimes.com/business/energy/sim-jan-2027</link><pubDate>Thu, 31 Dec 2026 05:50:00 +0000</pubDate></item></channel></rss>",
+       "https://www.khaleejtimes.com/business/energy/sim-jan-2027": "<p>UAE petrol and diesel prices for January 2027 announced. Super 98 petrol will cost Dh2.99 per litre, compared to Dh3.28 in December. Special 95 petrol will cost Dh2.87 per litre, compared to the current rate of Dh3.16. E-Plus 91 petrol will cost Dh2.80 per litre, compared to Dh3.09. Diesel will be charged at Dh3.95 per litre, compared to Dh4.24.</p>"
+     },
+     "expect": {"published": [], "pushes": 0, "issues": [], "next_tick_s": 60,
+                "files": {"prices.json": {"period": "2026-12", "super98": 3.28}}}},
+
+    {"at": "2026-12-31T10:03:00+04:00", "note": "the official agency posts on its own channel: published + 7 push messages (after CDN check in production)",
+     "pages": {
+       "https://www.khaleejtimes.com/stories.rss": "<rss><channel><item><title>UAE petrol, diesel prices for January 2027 announced</title><link>https://www.khaleejtimes.com/business/energy/sim-jan-2027</link><pubDate>Thu, 31 Dec 2026 05:50:00 +0000</pubDate></item></channel></rss>",
+       "https://www.khaleejtimes.com/business/energy/sim-jan-2027": "<p>UAE petrol and diesel prices for January 2027 announced. Super 98 petrol will cost Dh2.99 per litre, compared to Dh3.28 in December. Special 95 petrol will cost Dh2.87 per litre, compared to the current rate of Dh3.16. E-Plus 91 petrol will cost Dh2.80 per litre, compared to Dh3.09. Diesel will be charged at Dh3.95 per litre, compared to Dh4.24.</p>",
+       "https://t.me/s/WAMNEWS_AR*": "<div class=\"tgme_widget_message_wrap js-widget_message_wrap\"><div class=\"tgme_widget_message\"><div class=\"tgme_widget_message_text js-message_text\" dir=\"auto\">لجنة متابعة أسعار الوقود تعلن أسعار الوقود لشهر يناير 2027<br/>سوبر 98: 2.99 درهم للتر<br/>خصوصي 95: 2.87 درهم للتر<br/>إي بلس 91: 2.80 درهم للتر<br/>الديزل: 3.95 درهم للتر</div><div class=\"tgme_widget_message_footer\"><a class=\"tgme_widget_message_date\" href=\"https://t.me/WAMNEWS_AR/99999\"><time datetime=\"2026-12-31T06:02:00+00:00\" class=\"time\">10:02</time></a></div></div></div>"
+     },
+     "expect": {"published": ["AE 2027-01"], "pushes": 7, "issues": [], "next_tick_s": 120,
+                "files": {"prices.json": {"period": "2027-01", "month": "يناير 2027", "super98": 2.99, "special95": 2.87, "eplus91": 2.8,
+                                          "diesel": 3.95, "prev_super98": 3.28, "prev_diesel": 4.24, "verified": true,
+                                          "effective_from": "2027-01-01", "valid_until": "2027-01-31",
+                                          "period_label_ar": "أسعار شهر يناير 2027، سارية من 1 يناير 2027",
+                                          "period_label_en": "Prices for January 2027, effective 1 January 2027",
+                                          "announced_at": "2026-12-31T10:03:00+04:00"}}}},
+
+    {"at": "2026-12-31T10:05:00+04:00", "note": "same sources again: nothing new, no second push",
+     "pages": {
+       "https://t.me/s/WAMNEWS_AR*": "<div class=\"tgme_widget_message_wrap\"><div class=\"tgme_widget_message_text js-message_text\" dir=\"auto\">لجنة متابعة أسعار الوقود تعلن أسعار الوقود لشهر يناير 2027<br/>سوبر 98: 2.99 درهم<br/>خصوصي 95: 2.87 درهم<br/>إي بلس 91: 2.80 درهم<br/>الديزل: 3.95 درهم</div><a class=\"tgme_widget_message_date\" href=\"https://t.me/WAMNEWS_AR/99999\"><time datetime=\"2026-12-31T06:02:00+00:00\">10:02</time></a></div>"
+     },
+     "expect": {"published": [], "pushes": 0, "issues": []}},
+
+    {"at": "2026-12-31T16:00:00+04:00", "note": "TRAP: one site reports Qatar 95 up 24 % (a move over 15 % from one publisher): held, no push",
+     "pages": {
+       "https://news.google.com/rss/search*": "<rss><channel><item><title>QatarEnergy announces fuel prices for January 2027</title><link>https://thepeninsulaqatar.com/article/sim-jan-2027</link><source url=\"https://thepeninsulaqatar.com\">The Peninsula</source></item></channel></rss>",
+       "https://thepeninsulaqatar.com/article/sim-jan-2027": "<p>QatarEnergy announced fuel prices for January 2027. Super grade petrol QR2.60 per litre. Premium grade petrol QR2.05 per litre. Diesel QR2.05 per litre.</p>"
+     },
+     "expect": {"published": [], "pushes": 0, "issues": [], "next_tick_s": 60,
+                "files": {"prices_qa.json": {"period": "2026-12", "special95": 2.1}}}},
+
+    {"at": "2027-01-01T08:00:00+04:00", "note": "1 Jan morning, Qatar and Oman still unconfirmed: one GitHub issue each for the owner",
+     "pages": {
+       "https://news.google.com/rss/search*": "<rss><channel><item><title>QatarEnergy announces fuel prices for January 2027</title><link>https://thepeninsulaqatar.com/article/sim-jan-2027</link><source url=\"https://thepeninsulaqatar.com\">The Peninsula</source></item></channel></rss>",
+       "https://thepeninsulaqatar.com/article/sim-jan-2027": "<p>QatarEnergy announced fuel prices for January 2027. Super grade petrol QR2.60 per litre. Premium grade petrol QR2.05 per litre. Diesel QR2.05 per litre.</p>"
+     },
+     "expect": {"published": [], "pushes": 0, "issues": ["QA", "OM"],
+                "files": {"prices_qa.json": {"period": "2026-12", "special95": 2.1}}}},
+
+    {"at": "2027-01-01T11:40:00+03:00", "note": "Saudi: the price-setter's page shows January 2027 (official alone is enough); kerosene carried, dated from the 1st",
+     "pages": {
+       "https://www.aramco.com/en/what-we-do/energy-products/retail-fuels": "<h3>Prices for the month of January 2027 (﷼ /liter)</h3><table><tr><td>Gasoline 91</td><td>2.18</td></tr><tr><td>Gasoline 95</td><td>2.33</td></tr><tr><td>Gasoline 98</td><td>3.70</td></tr><tr><td>Diesel</td><td>1.79</td></tr><tr><td>Kerosene</td><td>1.80</td></tr></table>"
+     },
+     "expect": {"published": ["SA 2027-01"], "pushes": 7, "issues": [],
+                "files": {"prices_sa.json": {"period": "2027-01", "super98": 3.7, "prev_super98": 3.89, "special95": 2.33, "eplus91": 2.18,
+                                             "diesel": 1.79, "kerosene": 1.8, "prev_kerosene": 1.75, "effective_from": "2027-01-01",
+                                             "valid_until": null, "period_label_ar": "أسعار شهر يناير 2027، سارية من 1 يناير 2027"}}}}
+  ]
+}

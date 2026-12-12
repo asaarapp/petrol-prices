@@ -71,14 +71,25 @@ jobs:
           for k, p in zip(KEYS, prices):
               data[k] = p
 
-          out = {"month": data["month"]}
-          for k in KEYS:
-              out[k] = data[k]
-          for k in KEYS:
-              if "prev_" + k in data:
-                  out["prev_" + k] = data["prev_" + k]
+          # every price keeps its date end to end (period, effective_from, valid_until, labels, announced_at)
+          sys.path.insert(0, "scripts")
+          import auto_prices as ap
+          cfg = ap.COUNTRIES["AE"]
+          per = datetime.date(year, c, 1)
+          data["period"] = ap.period_str(per)
+          data["cadence"] = "monthly"
+          data["effective_from"] = ap.effective_from("AE", cfg, per)
+          data["valid_until"] = ap.valid_until("AE", cfg, per)
+          data["period_label_ar"], data["period_label_en"] = ap.period_labels(cfg, per, data["effective_from"])
+          data["verified"] = True
+          data["source"] = "manual"
+          data["announced_at"] = now.strftime("%Y-%m-%dT%H:%M:%S") + "+04:00"
+          data["checked_at"] = data["announced_at"]
+          data["checked"] = now.strftime("%Y-%m-%d")
+          data.pop("unverified_grades", None)
           with open("prices.json", "w", encoding="utf-8") as f:
-              json.dump(out, f, ensure_ascii=False, indent=2)
+              json.dump(data, f, ensure_ascii=False, indent=2)
+              f.write("\n")
 
           # ٢. history.json (تاريخ الأسعار): نضيف الشهر أو نصلّحه
           key = f"{year}-{c:02d}"
