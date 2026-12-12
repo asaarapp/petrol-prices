@@ -178,16 +178,21 @@ def check_petrol(now, problems, heal):
 
 # ====================================================================== daily self-check (independent references)
 def board_from_page(html_text):
+    """Latest of TODAY's published fixes. The table header is «morning afternoon evening yesterday», but on
+    some days fewer columns are filled: the LAST value is always yesterday, the ones before it are today's."""
     t = re.sub(r"(?is)<(script|style).*?</\1>", " ", html_text or "")
     t = re.sub(r"<[^>]+>", " ", t)
     t = re.sub(r"\s+", " ", t)
-    m = re.search(r"24K ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) 22K ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)", t)
+    m = re.search(r"24K ((?:[\d.]+ )+)22K ((?:[\d.]+ )+)21K", t)
     if not m:
         return None
-    vals = [float(x) for x in m.groups()]
-    # columns: today's fixes in order (morning, afternoon, evening), then yesterday → latest non-empty of today
-    b24 = next((v for v in (vals[2], vals[1], vals[0]) if v > 0), None)
-    b22 = next((v for v in (vals[6], vals[5], vals[4]) if v > 0), None)
+
+    def latest(group):
+        vals = [float(x) for x in group.split()]
+        today = [v for v in vals[:-1] if v > 0] if len(vals) >= 2 else vals
+        return today[-1] if today else None
+
+    b24, b22 = latest(m.group(1)), latest(m.group(2))
     return {"24": b24, "22": b22} if b24 and 200 < b24 < 2000 else None
 
 
@@ -351,6 +356,7 @@ def heal(caller=None, daily=False, dry=False):
     for key, need, title, body in problems + daily_problems:
         active_keys.add(key)
         titles[key] = title
+        state.setdefault("needs", {})[key] = need
         if key.startswith(("gold_board", "fx_ref", "petrol_ref", "products_", "gold_ref", "fx_ref_")) and not daily_due:
             continue
         fails[key] = fails.get(key, 0) + 1
@@ -370,6 +376,7 @@ def heal(caller=None, daily=False, dry=False):
                 botlib.close_issue(t, "زالت المشكلة: عادت القيم ضمن الحدود في آخر فحص.")
         fails.pop(key, None)
 
+    open_keys = {k for k, n in fails.items() if n >= state.get("needs", {}).get(k, 1)}
     # status files (one per app) + summary
     out = {}
     summary = {"generated_at": iso_utc(now), "apps": {}}
@@ -378,7 +385,7 @@ def heal(caller=None, daily=False, dry=False):
         data = s.get("data", [])
         s["generated_at"] = iso_utc(now)
         s["selfcheck"] = sc.get(name)
-        s["open_problems"] = sorted({titles[k] for k in active_keys if k in titles and
+        s["open_problems"] = sorted({state["titles"][k] for k in open_keys if k in state.get("titles", {}) and
                                      ((k.startswith("gold") and name == "gold") or (k.startswith("fx") and name == "currency") or
                                       (k.startswith(("petrol", "oil")) and name == "petrol") or (k.startswith("products") and name == "products"))})
         s["overall"] = "error" if s.get("error") else ("stale" if any(d.get("fresh") is False for d in data)

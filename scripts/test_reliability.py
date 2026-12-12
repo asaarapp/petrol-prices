@@ -111,10 +111,15 @@ class GoldHourly(unittest.TestCase):
 class Board(unittest.TestCase):
     def test_board_parse(self):
         page = "<td>Ounce 3,700 3,710 3,705 3,690</td> <tr><td>24K</td><td>445.00</td><td>446.25</td><td>0</td><td>443.5</td></tr>" \
-               "<tr><td>22K</td><td>412.00</td><td>413.25</td><td>0</td><td>410.5</td></tr>"
+               "<tr><td>22K</td><td>412.00</td><td>413.25</td><td>0</td><td>410.5</td></tr><tr><td>21K</td></tr>"
         b = watchdog.board_from_page(page)
         self.assertEqual(b, {"24": 446.25, "22": 413.25})
         self.assertIsNone(watchdog.board_from_page("<html>nothing</html>"))
+
+    def test_board_parse_two_columns(self):
+        # real layout seen on 12 Dec 2026 (a Saturday): one fix of today, then yesterday
+        page = "type morning afternoon evening yesterday Ounce 13,989 13,958 24K 449.75 448.75 22K 416.25 415.50 21K 399.25"
+        self.assertEqual(watchdog.board_from_page(page), {"24": 449.75, "22": 416.25})
 
 
 if __name__ == "__main__":
