@@ -239,15 +239,20 @@ def tick(state, now=None):
                      "rejected": [q["src"] for q in ok if q not in agree],
                      "at": min(min(q["at"] for q in agree), last_open_ts(now)),
                      "conf": "high" if len(agree) >= 3 else "medium"}
+    if c and market != "open":
+        # some feeds stamp a frozen weekend/holiday price with the current time: never claim a time after the close
+        c["at"] = min(c["at"], last_open_ts(now))
     if c:
         state["last"] = c["usd"]
         state["consensus"] = c
         state["log"] = [r for r in state.get("log", []) if now - r[0] <= 8 * 86400] + [[int(now), round(c["usd"], 2)]]
     cal_obs = load("calibration.json", {}).get("observations", {})
-    kwd = (kwd_rate() if market == "open" and (not prev.get("kwd") or int(now) % 3600 < 300) else None) or prev.get("kwd")
+    kwd = (kwd_rate() if (not prev.get("kwd") or (market == "open" and int(now) % 3600 < 300)) else None) or prev.get("kwd")
     cal = {cc: (calibrate(obs, state.get("log", []), PEGS.get(COUNTRY_CUR.get(cc, "")) or kwd or 0.307)
                 or (prev.get("cal") or {}).get(cc) or DEFAULT_CAL) for cc, obs in cal_obs.items()}
     at_ms = int(c["at"] * 1000) if c else prev.get("at")
+    if at_ms and market != "open":
+        at_ms = min(at_ms, int(last_open_ts(now) * 1000))
     out = {
         "v": 1,
         "spot": round(c["usd"], 2) if c else prev.get("spot"),
