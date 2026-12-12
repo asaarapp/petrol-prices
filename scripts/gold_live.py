@@ -300,6 +300,22 @@ def publish(out, log_rows):
     }, "live " + out["updated"], bot="gold-bot")
 
 
+def code_updated():
+    """True when scripts/ or calibration.json changed on the branch since this run checked out, so a fix
+    reaches users within one tick instead of after the 5.5 h loop. Data-only commits do not count."""
+    sha, ref = os.environ.get("GITHUB_SHA"), os.environ.get("GITHUB_REF_NAME")
+    if not sha or not ref:
+        return False
+    try:
+        import subprocess
+        subprocess.run(["git", "fetch", "-q", "--depth=50", "origin", ref], capture_output=True, timeout=60)
+        r = subprocess.run(["git", "diff", "--name-only", sha, "FETCH_HEAD", "--", "scripts", "calibration.json"],
+                           capture_output=True, text=True, timeout=30)
+        return r.returncode == 0 and bool(r.stdout.strip())
+    except Exception:
+        return False
+
+
 def main(argv=None):
     global FORCE_OPEN
     ap = argparse.ArgumentParser()
@@ -352,6 +368,9 @@ def main(argv=None):
             last_watch = time.time()
         wait = a.every if out["market"] == "open" else 15 * 60
         if a.once or a.loop <= 0 or time.time() + wait > end:
+            break
+        if not a.dry and code_updated():
+            botlib.log("new code on the branch: ending this loop so the chained run picks it up")
             break
         time.sleep(wait)
     # always chain: this loop is also the heartbeat that watches the other bots
