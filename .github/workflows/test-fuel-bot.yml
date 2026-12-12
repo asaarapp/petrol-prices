@@ -7,6 +7,10 @@ on:
   push:
     branches: ["fuel-*"]
     paths: ["scripts/**", ".github/workflows/test-fuel-bot.yml", "prices*.json", "history*.json"]
+  # Pre-window rehearsal every month (09:20 UAE on the 28th and 30th): the same simulation + live probe
+  # from GitHub's network, read-only (no secrets, contents: read). A red run = an official channel broke.
+  schedule:
+    - cron: "20 5 28,30 * *"
   workflow_dispatch:
 
 permissions:
@@ -45,14 +49,22 @@ jobs:
           import sys
           sys.path.insert(0, "scripts")
           import auto_prices as a
+          must = {"AE", "QA", "SA"}   # OM (ONA) is known to block GitHub; it relies on 2 news publishers
+          dead = []
           for code, cfg in a.COUNTRIES.items():
               for src in cfg.get("official", []):
                   page = a.fetch(src["url"])
                   n = len(a.telegram_posts(page, max_age_h=24 * 90)) if src["kind"] == "telegram" else len(a.rss_items(page, max_age_h=24 * 7))
                   print(f"::notice title=probe {code}::{src['pub']} {src['kind']} bytes={len(page)} items={n}")
+                  if code in must and not page and not any(a.fetch(s["url"]) for s in cfg.get("official", []) if s is not src):
+                      dead.append(f"{code} {src['pub']}")
               for url in cfg.get("primary_pages", []):
                   t = a.clean(a.fetch(url))
                   print(f"::notice title=probe {code} page::bytes={len(t)} month={a.primary_page_month(t)} {url}")
+                  if code in must and not t:
+                      dead.append(f"{code} {url}")
+          if dead:
+              sys.exit("official channel unreachable: " + ", ".join(dead))
           EOF
       - name: Live dry run (real sources, no writes)
         env:

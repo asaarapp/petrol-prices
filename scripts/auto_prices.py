@@ -788,6 +788,38 @@ def open_issue(code, cfg, label, problems, found):
     gh("issue", "create", "--title", title, "--body", body)
 
 
+ISSUES_SWEPT = set()   # countries whose resolved fuel issues were already swept in this run
+
+
+def resolved_issue(code, cfg, fp, title):
+    """True when an open fuel issue title belongs to this country and to period fp or one of the 11 before it."""
+    mine = (f"مراجعة يدوية: أسعار الوقود في {cfg['ar']} (", f"⛽ {code} ")
+    if code == "AE":
+        mine += ("\U0001f514 أسعار ",)   # legacy UAE title of the old bot
+    return title.startswith(mine) and any(ar_label(add_months(fp, -i)) in title for i in range(12))
+
+
+def close_resolved_issues(code, cfg, data):
+    """Issues only for real problems: once a country's file holds the confirmed expected period, close its
+    open fuel review issues for that period or an older one (new and legacy titles). Once per country per run."""
+    if SIM is not None or code in ISSUES_SWEPT or not os.environ.get("REPO"):
+        return
+    fp = file_period(data)
+    if fp is None or data.get("verified") is False:
+        return
+    ISSUES_SWEPT.add(code)
+    r = gh("issue", "list", "--state", "open", "--limit", "100", "--json", "number,title")
+    try:
+        issues = json.loads(r.stdout or "[]")
+    except ValueError:
+        return
+    for i in issues:
+        if resolved_issue(code, cfg, fp, i.get("title", "")):
+            gh("issue", "close", str(i["number"]), "--comment",
+               f"أُكِّدت أسعار {ar_label(fp)} ونُشرت في التطبيق، فأُغلقت هذه المراجعة تلقائيًا.")
+            print(code, "closed resolved issue", i["number"])
+
+
 LANG_TOPICS = ["ar", "en", "hi", "ml", "ur", "tl", "bn"]   # the apps' 7 languages (fuel_{cc}_{lang})
 FUEL_AR = [("super98", "سوبر 98"), ("special95", "خصوصي 95"), ("eplus91", "إي بلس 91"), ("diesel", "ديزل")]
 FUEL_EN = [("super98", "Super 98"), ("special95", "Special 95"), ("eplus91", "E-Plus 91"), ("diesel", "Diesel")]
@@ -1010,6 +1042,8 @@ def check_country(code, cfg, now_utc, dry):
             open_issue(code, cfg, label, problems, found)
         elif problems:
             print(code, "doubt:", problems)
+    if not dry and file_period(data) and file_period(data) >= expected_period(code, now):
+        close_resolved_issues(code, cfg, data)
     if stamp(code, cfg, data, now_utc):
         print(code, "checked_at", data["checked_at"], "period", data["period"])
         if not dry:
