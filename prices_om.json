@@ -6,11 +6,14 @@
   "diesel": 0.444,
   "diesel_card": 0.258,
   "verified": true,
-  "unverified_grades": ["special95", "eplus91"],
+  "unverified_grades": [
+    "special95",
+    "eplus91"
+  ],
   "period": "2026-12",
   "cadence": "monthly",
   "effective_from": "2026-12-01",
   "next_window": "2026-12-31",
-  "checked_at": "2026-12-12T09:10:00+04:00",
+  "checked_at": "2026-12-12T15:24:27+04:00",
   "checked": "2026-12-12"
 }

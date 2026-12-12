@@ -6,13 +6,20 @@
   "eplus91": 0.085,
   "diesel": 0.115,
   "verified": false,
-  "unverified_grades": ["super98"],
-  "last_confirmed": {"super98": "2026-07-01", "special95": "2026-07-01", "eplus91": "2026-07-01", "diesel": "2026-07-01"},
+  "unverified_grades": [
+    "super98"
+  ],
+  "last_confirmed": {
+    "super98": "2026-07-01",
+    "special95": "2026-07-01",
+    "eplus91": "2026-07-01",
+    "diesel": "2026-07-01"
+  },
   "period": "2026-10",
   "quarter": "2026-Q4",
   "cadence": "quarterly",
   "effective_from": "2026-10-01",
   "next_window": "2026-12-25",
-  "checked_at": "2026-12-12T08:10:00+03:00",
+  "checked_at": "2026-12-12T14:24:27+03:00",
   "checked": "2026-12-12"
 }
