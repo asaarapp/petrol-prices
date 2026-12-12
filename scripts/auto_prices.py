@@ -67,7 +67,8 @@ COUNTRIES = {
                       r"e[\s\-]?plus(?:\s*[\"“”'«»]?\s*91[\"“”'«»]?)?", r"diesel"],
            "labels_ar": [r"سوبر\s*[\"“”'«»]?\s*98", r"خصوصي\s*[\"“”'«»]?\s*95", r"(?:إي|اي|ئي)\s*-?\s*بلس(?:\s*[\"“”'«»]?\s*91)?", r"ديزل"],
            # official: WAM's own public Telegram channel preview (posts 09:49–11:11 UAE time on the last day, Oct 2024–Sep 2026)
-           "official": [{"url": "https://t.me/s/WAMNEWS_AR?q=" + _Q_FUEL, "kind": "telegram", "pub": "wam.ae"}],
+           "official": [{"url": "https://t.me/s/WAMNEWS_AR?q=" + _Q_FUEL, "kind": "telegram", "pub": "wam.ae"},
+                        {"url": "https://t.me/s/WAMNEWS_AR", "kind": "telegram", "pub": "wam.ae"}],   # search + latest posts
            "feeds": ["https://www.uaebarq.ae/ar/?s=%D8%A7%D9%84%D9%88%D9%82%D9%88%D8%AF&feed=rss2",
                      "https://www.uaebarq.ae/en/?s=fuel+prices&feed=rss2",
                      "https://www.khaleejtimes.com/stories.rss",
