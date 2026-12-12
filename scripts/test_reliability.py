@@ -114,6 +114,21 @@ class WeekendSeed(unittest.TestCase):
         sat = dt.datetime(2026, 12, 12, 12, 0, tzinfo=dt.timezone.utc).timestamp()
         self.assertEqual(gold_live.last_open_ts(sat), dt.datetime(2026, 12, 11, 22, 0, tzinfo=dt.timezone.utc).timestamp())
 
+    def test_weekend_seed_time_is_the_close(self):
+        # 12 Dec 2026: two feeds stamped Friday's frozen price with the current time
+        from unittest import mock
+        import gold_live
+        sat = dt.datetime(2026, 12, 12, 6, 54, tzinfo=dt.timezone.utc).timestamp()
+        bodies = {"https://api.gold-api.com/price/XAU": {"price": 3731.42, "updatedAt": "2026-12-12T06:54:00Z"},
+                  "https://xaus.com/api/v1/spot": {"spot_usd_oz": 3731.0, "price_as_of": "2026-12-12T06:53:00Z"}}
+        with mock.patch.object(gold_live, "http_json", side_effect=lambda u, timeout=15: bodies.get(u)):
+            out = gold_live.tick({"out": {}}, now=sat)
+        self.assertEqual(out["market"], "weekend")
+        self.assertEqual(out["at"], int(dt.datetime(2026, 12, 11, 22, 0, tzinfo=dt.timezone.utc).timestamp() * 1000))
+        # an older file with a wrong weekend time is corrected too
+        out = gold_live.tick({"out": {"spot": 3731.42, "at": int(sat * 1000), "kwd": 0.31}}, now=sat + 600)
+        self.assertEqual(out["at"], int(dt.datetime(2026, 12, 11, 22, 0, tzinfo=dt.timezone.utc).timestamp() * 1000))
+
 
 class Board(unittest.TestCase):
     def test_board_parse(self):
