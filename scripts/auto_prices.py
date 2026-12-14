@@ -823,7 +823,24 @@ def close_resolved_issues(code, cfg, data):
 LANG_TOPICS = ["ar", "en", "hi", "ml", "ur", "tl", "bn"]   # the apps' 7 languages (fuel_{cc}_{lang})
 FUEL_AR = [("super98", "سوبر 98"), ("special95", "خصوصي 95"), ("eplus91", "إي بلس 91"), ("diesel", "ديزل")]
 FUEL_EN = [("super98", "Super 98"), ("special95", "Special 95"), ("eplus91", "E-Plus 91"), ("diesel", "Diesel")]
-AR_NUM = str.maketrans("0123456789.", "٠١٢٣٤٥٦٧٨٩٫")
+# Each country's own grade names, exactly as the apps show them (Country.kt FUEL_SETS / Country.swift).
+GRADE_NAMES = {
+    "AE": {"super98": ("سوبر 98", "Super 98"), "special95": ("خصوصي 95", "Special 95"), "eplus91": ("إي بلس 91", "E-Plus 91"), "diesel": ("ديزل", "Diesel")},
+    "SA": {"super98": ("بنزين 98", "Gasoline 98"), "special95": ("بنزين 95", "Gasoline 95"), "eplus91": ("بنزين 91", "Gasoline 91"), "diesel": ("ديزل", "Diesel")},
+    "KW": {"super98": ("ألترا 98", "Ultra 98"), "special95": ("سوبر 95", "Super 95"), "eplus91": ("ممتاز 91", "Premium 91"), "diesel": ("ديزل", "Diesel")},
+    "QA": {"special95": ("سوبر 95", "Super 95"), "eplus91": ("ممتاز 91", "Premium 91"), "diesel": ("ديزل", "Diesel")},
+    "BH": {"super98": ("سوبر 98", "Super 98"), "special95": ("ممتاز 95", "Mumtaz 95"), "eplus91": ("جيد 91", "Jayyid 91"), "diesel": ("ديزل", "Diesel")},
+    "OM": {"special95": ("ممتاز 95", "M95"), "eplus91": ("عادي 91", "M91"), "diesel": ("ديزل", "Diesel")},
+}
+# Oman with the subsidy-card price: the public diesel line is named as the app names it.
+OM_DIESEL_NO_CARD = ("ديزل دون بطاقة الدعم", "Diesel without subsidy card")
+
+
+def grade_names(code, key, out):
+    """(Arabic, English) name of a grade for a country, as in the apps; UAE names only as the last fallback."""
+    if code == "OM" and key == "diesel" and out.get("diesel_card") is not None:
+        return OM_DIESEL_NO_CARD
+    return GRADE_NAMES.get(code, {}).get(key) or dict(zip([k for k, _ in FUEL_AR], zip([n for _, n in FUEL_AR], [n for _, n in FUEL_EN])))[key]
 
 
 def push_messages(code, cfg, out, current, sha=""):
@@ -837,7 +854,8 @@ def push_messages(code, cfg, out, current, sha=""):
     dec = 3 if cfg["milli"] else 2
     up = down = 0
     ar_parts, en_parts = [], []
-    for (k, n_ar), (_, n_en) in zip(FUEL_AR, FUEL_EN):
+    for k, _ in FUEL_AR:
+        n_ar, n_en = grade_names(code, k, out)
         v = out.get(k)
         if v is None:
             continue
@@ -847,15 +865,15 @@ def push_messages(code, cfg, out, current, sha=""):
             arrow, down = " ▼", down + 1
         elif old is not None and v > old + 1e-9:
             arrow, up = " ▲", up + 1
-        ar_parts.append(f"{n_ar}: {v:.{dec}f}".translate(AR_NUM) + arrow)
+        ar_parts.append(f"{n_ar}: {v:.{dec}f}" + arrow)   # Latin digits, as in the apps (12 Dec)
         en_parts.append(f"{n_en}: {v:.{dec}f}{arrow}")
     t = datetime.date.fromisoformat(period + "-01")
     eff = out.get("effective_from")
     word_ar = "انخفضت" if down and not up else ("ارتفعت" if up and not down else ("دون تغيير" if not up and not down else "صدرت"))
     word_en = "down" if down and not up else ("up" if up and not down else ("unchanged" if not up and not down else "out"))
-    head_ar = f"أسعار الوقود لشهر {ar_label(t)} {word_ar}".translate(AR_NUM)
+    head_ar = f"أسعار الوقود لشهر {ar_label(t)} {word_ar}"
     head_en = f"{EN_MONTHS[t.month - 1]} {t.year} fuel prices are {word_en}"
-    tail_ar = (f" (سارية من {_ar_day(eff)})".translate(AR_NUM)) if eff else ""
+    tail_ar = f" (سارية من {_ar_day(eff)})" if eff else ""
     tail_en = f" (effective {_en_day(eff)})" if eff else ""
     data = {"type": "fuel", "cc": code, "period": period, "effective_from": eff or "", "sha": sha, "file": cfg["file"]}
     android = {"priority": "HIGH", "notification": {"channel_id": "prices", "tag": f"fuel_{cc}"}}

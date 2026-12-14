@@ -268,6 +268,19 @@ class MonthEnd(unittest.TestCase):
         self.assertIn("effective 1 January 2027", msgs[1]["notification"]["body"])
         qa = a.push_messages("QA", C["QA"], {"period": "2027-01", "special95": 2.1}, [None, 2.1, 2.05, 2.05])
         self.assertEqual(qa[1]["condition"], "'fuel_qa_en' in topics || 'prices_qa_en' in topics")
+        # each country's own grade names and Latin digits, as in the apps
+        self.assertIn("خصوصي 95: 2.87", msgs[0]["notification"]["body"])
+        self.assertIn("سوبر 95: 2.10", qa[0]["notification"]["body"])
+        self.assertNotIn("خصوصي", qa[0]["notification"]["body"])
+        self.assertIn("Super 95: 2.10", qa[1]["notification"]["body"])
+        self.assertIn("2027", msgs[0]["notification"]["title"])
+        self.assertFalse(any("\u0660" <= ch <= "\u0669" for m in msgs + qa for ch in m["notification"]["title"] + m["notification"]["body"]))
+        sa = a.push_messages("SA", C["SA"], {"period": "2027-01", "super98": 3.5, "special95": 2.33}, [3.89, 2.33, 2.18, 1.79])
+        self.assertIn("بنزين 98: 3.50 ▼", sa[0]["notification"]["body"])
+        om = a.push_messages("OM", C["OM"], {"period": "2027-01", "diesel": 0.444, "diesel_card": 0.258}, [None, 0.239, 0.229, 0.444])
+        self.assertIn("ديزل دون بطاقة الدعم: 0.444", om[0]["notification"]["body"])
+        kw = a.push_messages("KW", C["KW"], {"period": "2027-01", "super98": 0.205}, [0.275, 0.105, 0.085, 0.115])
+        self.assertIn("ألترا 98: 0.205 ▼", kw[0]["notification"]["body"])
 
     def test_fixture_month_change_end_to_end(self):
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
