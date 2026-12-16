@@ -119,10 +119,15 @@ COUNTRIES = {
            "labels": [None, r"m\s*95|95\s*octane|super", r"m\s*91|91\s*octane|regular", r"diesel"],
            # ONA answers 403 to every robot (checked 16 Dec 2026): Oman is confirmed by 2 news publishers
            "official": [{"url": "https://omannews.gov.om/rss.ona", "kind": "rss", "pub": "omannews.gov.om"}],
+           # no official channel a robot may read (see NO_OFFICIAL_CHANNEL): the state-owned daily's feed is followed
+           "feeds": ["https://www.omanobserver.om/rssFeed/1"],
            "milli": True, "days": "monthly_end", "tz": 4, "eff_day": 1},
     "KW": {"file": "prices_kw.json", "name": "Kuwait", "ar": "الكويت", "words": ["kuwait", "knpc"],
            # «Ultra (98-octane) … Premium (91-octane) … Special (95-octane)» (the Dec 2025 decision as published)
            "labels": [r"ultra(?:\s*98)?", r"(?:super|special)(?:\s*95)?", r"premium(?:\s*91)?", r"diesel"],
+           # KUNA's site is a script app whose API robots.txt forbids; The Times Kuwait published the Jul 2026 decision
+           # the same morning («Kuwait raises price of Ultra Gasoline by 50 fils for three months», 1 Jul 07:42)
+           "feeds": ["https://timeskuwait.com/feed/"],
            "milli": True, "days": "quarterly", "tz": 3, "eff_day": 1},
     "BH": {"file": "prices_bh.json", "name": "Bahrain", "ar": "البحرين", "words": ["bahrain"],
            # «Jayyid (91): BD0.235 … Mumtaz (95): BD0.277 … Super (98): BD0.410» (bna.bh answers 403 to robots)
@@ -142,6 +147,14 @@ CALENDAR = {
     "BH": "monthly since 2025: committee on the 1st (Dec 2026: 1 Dec 15:08), effective the 2nd",
     "KW": "quarterly: about 3 days before the quarter (29 Dec 2025 for Q1 2026), effective the 1st of the quarter",
 }
+
+# Bahrain, Oman, Kuwait: checked 16 Dec 2026, there is NO official channel a robot can read, so these three are
+# confirmed by two independent publishers. Do not «fix» this by adding a Telegram channel that only carries the
+# agency's name: t.me/bna_ar is a crypto-signals channel, t.me/bna_bh a private person, t.me/bnaarabic (2023),
+# t.me/omannews (2024) and t.me/kunanews (2020) are abandoned, and none is linked from the agency's site.
+# t.me/KNPCofficial is real but silent since Apr 2025 and never carried prices. bna.bh, omannews.gov.om,
+# moo.gov.bh, mem.gov.om, nss.gov.om and bapcoenergies.com answer robots with 403 / a captcha.
+NO_OFFICIAL_CHANNEL = ("BH", "OM", "KW")
 
 # Publishers that ARE the price-setter or its official news agency.
 PRIMARY = ("aramco.com", "wam.ae", "qna.org.qa", "bna.bh", "kuna.net.kw", "omannews.gov.om", "spa.gov.sa", "qatarenergy.qa")
@@ -652,7 +665,7 @@ TRUSTED = ("wam.ae", "emaratalyoum.com", "khaleejtimes.com", "gulfnews.com", "th
            "arabnews.com", "saudigazette.com.sa", "spa.gov.sa", "aramco.com", "aleqt.com", "alarabiya.net", "okaz.com.sa",
            "thepeninsulaqatar.com", "gulf-times.com", "qatar-tribune.com", "qna.org.qa", "qatarenergy.qa", "alsharq.com",
            "timesofoman.com", "omanobserver.om", "muscatdaily.com", "omannews.gov.om", "atheer.om",
-           "kuwaittimes.com", "arabtimesonline.com", "kuna.net.kw", "alqabas.com", "aljarida.com",
+           "kuwaittimes.com", "arabtimesonline.com", "timeskuwait.com", "kuna.net.kw", "alqabas.com", "aljarida.com",
            "gdnonline.com", "newsofbahrain.com", "bna.bh", "alayam.com", "reuters.com", "bloomberg.com",
            "uaebarq.ae", "cnbcarabia.com")
 
@@ -756,8 +769,10 @@ def news(cfg, en_name, target, now_utc=None):
     return found
 
 
-def feed_items(cfg, ar_name, en_name, now_utc=None):
-    """Followed feeds (one publisher per site, AR + EN copies = one), last 3 days only, previews left out."""
+def feed_items(cfg, ar_name, en_name, now_utc=None, target=None):
+    """Followed feeds (one publisher per site, AR + EN copies = one), last 3 days only, previews left out.
+    With `target`, a dated title about this country's fuel prices that names no month («Kuwait raises price of
+    Ultra Gasoline by 50 fils for three months») is kept as «loose»: its text must name the month and the year."""
     found = []
     limit = (now_utc or utcnow()) - datetime.timedelta(days=3)
     for url in cfg.get("feeds", []):
@@ -770,9 +785,12 @@ def feed_items(cfg, ar_name, en_name, now_utc=None):
             tl = title.lower()
             if PREVIEW.search(title):
                 continue
-            if any(w in tl for w in ("وقود", "الوقود", "البنزين", "الجازولين", "fuel", "petrol", "gasoline")) and (ar_name in title or en_name.lower() in tl):
+            named = ar_name in title or en_name.lower() in tl
+            loose = (not named and target is not None and when is not None
+                     and title_matches(cfg, title, en_name, target, fresh=True))
+            if loose or (named and any(w in tl for w in ("وقود", "الوقود", "البنزين", "الجازولين", "fuel", "petrol", "gasoline"))):
                 found.append((title, link, publisher(link) or publisher(url) or (urllib.parse.urlparse(url).hostname or "feed").lower()))
-                ITEM[link] = {"when": when, "loose": False}
+                ITEM[link] = {"when": when, "loose": loose}
     return found
 
 
@@ -1278,7 +1296,7 @@ def check_country(code, cfg, now_utc, dry):
             r["both"] = len({link for p, pub, link, ex in own if tuple(p) == key and pub in PRIMARY}) >= 2
         for p, pub, link in official_readings(cfg, target, current, now_utc):
             add(p, pub, link, True)
-        direct = feed_items(cfg, ar_name, en_name, now_utc)
+        direct = feed_items(cfg, ar_name, en_name, now_utc, target)
         searched = []
         if SIM is not None or (now_utc - LAST_NEWS.get(code, datetime.datetime.min)).total_seconds() >= NEWS_EVERY_S:
             LAST_NEWS[code] = now_utc

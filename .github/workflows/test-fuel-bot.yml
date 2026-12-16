@@ -123,6 +123,17 @@ jobs:
           print(f"::notice title=canary QA::dated feed items={n}")
           if n == 0:
               bad.append("QA: the QNA feeds returned no dated item")
+          # Bahrain, Oman, Kuwait have no official channel a robot can read: their publisher feeds must answer with
+          # dated items (a warning, not a failure: a newspaper's feed being down for an hour must not block a merge)
+          for code in a.NO_OFFICIAL_CHANNEL:
+              for url in a.COUNTRIES[code].get("feeds", []):
+                  page = a.fetch(url)
+                  dates = [a.rss_date(d) for d in __import__("re").findall(r"<pubDate>(.*?)</pubDate>", page)]
+                  fresh = [d for d in dates if d and (now - d).days <= 7]
+                  print(f"::{'notice' if fresh else 'warning'} title=canary {code} feed::items={page.count('<item>')} dated in 7 days={len(fresh)} {url}")
+          # and the agencies still refuse robots: the day one of them opens, this notice says so
+          for code, url in (("BH", "https://www.bna.bh/en/"), ("OM", "https://omannews.gov.om/rss.ona")):
+              print(f"::notice title=canary {code} agency::bytes={len(a.fetch(url))} (0 = still closed to robots) {url}")
           for b in bad:
               print(f"::error title=fuel canary::{b}")
           sys.exit(1 if bad else 0)

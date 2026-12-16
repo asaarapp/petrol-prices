@@ -634,6 +634,62 @@ class YearRollover(unittest.TestCase):
         self.assertEqual(a.effective_from("BH", C["BH"], self.JAN, seen=dt.date(2027, 1, 4)), "2027-01-04")
 
 
+# timeskuwait.com, 1 Jul 2026 04:42 GMT (title and text as published)
+TK_TITLE = "Kuwait raises price of Ultra Gasoline by 50 fils for three months"
+TK_JUL26 = (TK_TITLE + " July 1, 2026 The committee responsible for reviewing state subsidies has approved a temporary increase "
+            "in the price of Ultra gasoline (98 octane), raising it by 50 fils per litre to 275 fils, effective July 1 through "
+            "September 30, 2026. The decision leaves the prices of all other fuel products unchanged. Under the revised pricing: "
+            "Ultra gasoline (98 octane): 275 fils per litre (up from 225 fils) Premium gasoline (91 octane): 85 fils per litre "
+            "Special gasoline (95 octane): 105 fils per litre Diesel: 115 fils per litre Kerosene: 115 fils per litre")
+
+
+class NoOfficialChannel(unittest.TestCase):
+    """Bahrain, Oman, Kuwait (16 Dec 2026): no official channel a robot can read; verified publisher feeds instead."""
+
+    def test_times_kuwait_real_story(self):
+        self.assertEqual(a.extract(C["KW"], TK_JUL26, [0.225, 0.105, 0.085, 0.115]), [0.275, 0.105, 0.085, 0.115])
+        self.assertEqual(a.publisher("https://timeskuwait.com/kuwait-raises-price-of-ultra-gasoline-by-50-fils-for-three-months/"), "timeskuwait.com")
+
+    def test_feed_title_without_a_month_is_kept_only_when_dated_and_about_the_country(self):
+        jul = dt.date(2026, 7, 1)
+        link = "https://timeskuwait.com/kuwait-raises-price-of-ultra-gasoline-by-50-fils-for-three-months/"
+        item = lambda title, url, date: ("<item><title>" + title + "</title><link>" + url + "</link>" +
+                                         ("<pubDate>" + date + "</pubDate>" if date else "") + "</item>")
+        feed = ("<rss><channel>" + item(TK_TITLE, link, "Wed, 01 Jul 2026 04:42:44 +0000")
+                + item("India lowers export duties on gasoline, diesel and jet fuel for two weeks", "https://timeskuwait.com/india", "Wed, 01 Jul 2026 05:00:00 +0000")
+                + item("Will Kuwait raise gasoline prices?", "https://timeskuwait.com/will", "Wed, 01 Jul 2026 05:00:00 +0000")
+                + item("Kuwait gasoline prices unchanged", "https://timeskuwait.com/undated", "")
+                + item("Kuwait keeps gasoline prices for April", "https://timeskuwait.com/april", "Wed, 01 Jul 2026 05:00:00 +0000")
+                + "</channel></rss>")
+        with FakeNet({C["KW"]["feeds"][0]: feed}):
+            found = a.feed_items(C["KW"], "يوليو", "July", D(2026, 7, 1, 6), jul)
+            self.assertEqual(found, [(TK_TITLE, link, "timeskuwait.com")])
+            self.assertTrue(a.ITEM[link]["loose"])                                         # the text must name month + year
+            self.assertEqual(a.feed_items(C["KW"], "يوليو", "July", D(2026, 7, 1, 6)), [])  # without a target: month in title only
+            self.assertEqual(a.feed_items(C["KW"], "يوليو", "July", D(2026, 7, 6, 6), jul), [])   # older than 3 days
+        # one publisher is still not enough for a move over 15 % (225 → 275 fils), two are
+        new = (0.275, 0.105, 0.085, 0.115)
+        r = {new: {"pubs": {"timeskuwait.com"}, "link": link, "primary": False}}
+        self.assertIsNone(a.decide("KW", r, [0.225, 0.105, 0.085, 0.115])[0])
+        r[new]["pubs"] |= {"arabtimesonline.com", "kuwaittimes.com"}
+        self.assertEqual(a.decide("KW", r, [0.225, 0.105, 0.085, 0.115])[0], list(new))
+
+    def test_no_lookalike_channel_is_wired_as_official(self):
+        # t.me/bna_ar (crypto signals), bna_bh, bnaarabic, omannews, kunanews only carry an agency's name
+        for code, cfg in C.items():
+            for src in cfg.get("official", []):
+                if src["kind"] == "telegram":
+                    self.assertEqual((code, src["url"].split("?")[0]), ("AE", "https://t.me/s/WAMNEWS_AR"))
+                self.assertIn(src["pub"], a.PRIMARY)
+        for code in a.NO_OFFICIAL_CHANNEL:
+            self.assertFalse(C[code].get("official_works"), code)
+            self.assertTrue(C[code].get("feeds"), code)
+        # a newspaper is never an official source, whatever it publishes
+        for pub in ("timeskuwait.com", "omanobserver.om", "newsofbahrain.com"):
+            self.assertNotIn(pub, a.PRIMARY)
+            self.assertIn(pub, a.TRUSTED)
+
+
 class RepoFiles(unittest.TestCase):
     ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
