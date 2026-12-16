@@ -65,12 +65,12 @@
      "expect": {"published": [], "pushes": 0, "issues": [], "next_tick_s": 60,
                 "files": {"prices_qa.json": {"period": "2026-12", "special95": 2.1}}}},
 
-    {"at": "2027-01-01T08:00:00+04:00", "note": "1 Jan morning, Qatar and Oman still unconfirmed: one GitHub issue each for the owner",
+    {"at": "2027-01-01T08:00:00+04:00", "note": "1 Jan morning, Qatar, Oman and Kuwait (new quarter) still unconfirmed: one GitHub issue each for the owner",
      "pages": {
        "https://news.google.com/rss/search*": "<rss><channel><item><title>QatarEnergy announces fuel prices for January 2027</title><link>https://thepeninsulaqatar.com/article/sim-jan-2027</link><source url=\"https://thepeninsulaqatar.com\">The Peninsula</source></item></channel></rss>",
        "https://thepeninsulaqatar.com/article/sim-jan-2027": "<p>QatarEnergy announced fuel prices for January 2027. Super grade petrol QR2.60 per litre. Premium grade petrol QR2.05 per litre. Diesel QR2.05 per litre.</p>"
      },
-     "expect": {"published": [], "pushes": 0, "issues": ["QA", "OM"],
+     "expect": {"published": [], "pushes": 0, "issues": ["QA", "OM", "KW"],
                 "files": {"prices_qa.json": {"period": "2026-12", "special95": 2.1}}}},
 
     {"at": "2027-01-01T11:40:00+03:00", "note": "Saudi: the price-setter's page shows January 2027 (official alone is enough); kerosene carried, dated from the 1st",

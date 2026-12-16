@@ -56,9 +56,11 @@ jobs:
                   finish(f"❌ الرقم مب منطقي في {name}: {v}")
               prices.append(round(x, 2))
 
-          now = datetime.datetime.utcnow() + datetime.timedelta(hours=4)
+          now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) + datetime.timedelta(hours=4)
           c = AR_MONTHS.index(month_name) + 1
-          year = now.year + 1 if c < now.month - 1 else now.year
+          sys.path.insert(0, "scripts")
+          import auto_prices as ap
+          year = ap.form_year(c, now)
           month = f"{month_name} {year}"
 
           # ١. prices.json
@@ -72,8 +74,6 @@ jobs:
               data[k] = p
 
           # every price keeps its date end to end (period, effective_from, valid_until, labels, announced_at)
-          sys.path.insert(0, "scripts")
-          import auto_prices as ap
           cfg = ap.COUNTRIES["AE"]
           per = datetime.date(year, c, 1)
           data["period"] = ap.period_str(per)

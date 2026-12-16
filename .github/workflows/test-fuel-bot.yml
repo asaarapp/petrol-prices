@@ -25,9 +25,19 @@ jobs:
       - name: Install tools
         run: pip install requests xlrd google-auth
       - name: Unit tests
-        run: python3 -m unittest -v scripts/test_auto_prices.py scripts/test_oil.py
+        # a failure is also written as an annotation, so it can be read on the run page without opening the log
+        run: |
+          set -o pipefail
+          python3 -m unittest -v scripts/test_auto_prices.py scripts/test_oil.py 2>&1 | tee unit.log || {
+            msg=$(grep -n -m1 -E '^(FAIL|ERROR): ' unit.log | cut -d: -f1)
+            tail -n +"${msg:-1}" unit.log | head -c 6000 | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | sed -e 's/^/::error title=fuel unit tests::/'
+            echo; exit 1; }
       - name: Month-change simulation (FAKE prices, temp folder only)
-        run: python3 -u scripts/auto_prices.py --simulate scripts/fixtures/*.json --out sim-report
+        run: |
+          set -o pipefail
+          python3 -u scripts/auto_prices.py --simulate scripts/fixtures/*.json --out sim-report 2>&1 | tee sim.log || {
+            grep -E 'FAIL|Error|Traceback|^  File' sim.log | head -c 5000 | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | sed -e 's/^/::error title=fuel simulation::/'
+            echo; exit 1; }
       - name: Data files are valid
         run: |
           python3 - <<'EOF'
@@ -63,8 +73,59 @@ jobs:
                   print(f"::notice title=probe {code} page::bytes={len(t)} month={a.primary_page_month(t)} {url}")
                   if code in must and not t:
                       dead.append(f"{code} {url}")
+              for url in cfg.get("feeds", []):
+                  page = a.fetch(url)
+                  print(f"::notice title=probe {code} feed::bytes={len(page)} items={page.count('<item>')} {url}")
           if dead:
               sys.exit("official channel unreachable: " + ", ".join(dead))
+          EOF
+      - name: Canary, the official pages are still READ, not only reachable (read only)
+        # What happens when a source changes its HTML: this step goes red on the 28th/30th rehearsal, days
+        # before the announcement. It reads the LAST real announcement of each machine-readable official source
+        # with the bot's own parser and needs a complete, plausible price list. Nothing is written.
+        run: |
+          python3 - <<'EOF'
+          import datetime, sys
+          sys.path.insert(0, "scripts")
+          import auto_prices as a
+          bad, now = [], a.utcnow()
+          # Saudi: the price-setter's table, whatever month it states
+          cfg = a.COUNTRIES["SA"]
+          got = []
+          for url in cfg["primary_pages"]:
+              month = a.primary_page_month(a.clean(a.fetch(url)))
+              r = a.primary_readings(cfg, month, [None] * 4, pages=None) if month else []
+              got += [x for x in r if x[2] == url]
+              print(f"::notice title=canary SA::month={month} read={[x[0] for x in r if x[2] == url]} {url}")
+          if not any(all(v is not None for v in x[0]) for x in got):
+              bad.append("SA: the aramco.com table was not read in full")
+          # UAE: the newest fuel post of the agency's channel in the last 100 days, and the story it links to
+          cfg = a.COUNTRIES["AE"]
+          posts = {}
+          for src in cfg["official"]:
+              for at, text, link, hrefs in a.telegram_posts(a.fetch(src["url"]), max_age_h=24 * 100):
+                  own = [h for h in hrefs if a.publisher(h) == src["pub"]]
+                  if own and any(w in text for w in a.FUEL_WORDS):
+                      posts[link] = (at, text, own[0])
+          read = None
+          for link, (at, text, story_url) in sorted(posts.items(), key=lambda kv: kv[1][0], reverse=True)[:6]:
+              story = a.clean(a.fetch(story_url))
+              p = a.extract(cfg, text + " " + story, [None] * 4, cfg["labels_ar"])
+              print(f"::notice title=canary AE::post={at} {link} story_bytes={len(story)} read={p}")
+              if p and all(v is not None for v in p):
+                  read = p
+                  break
+          if read is None:
+              bad.append(f"AE: none of the last {min(len(posts), 6)} fuel posts of the agency's channel led to a story with a full price list")
+          # Qatar: the agency's feeds answer and are dated (the announcement itself is only there for 6 days)
+          cfg = a.COUNTRIES["QA"]
+          n = sum(len(a.rss_items(a.fetch(s["url"]), max_age_h=24 * 30)) for s in cfg["official"])
+          print(f"::notice title=canary QA::dated feed items={n}")
+          if n == 0:
+              bad.append("QA: the QNA feeds returned no dated item")
+          for b in bad:
+              print(f"::error title=fuel canary::{b}")
+          sys.exit(1 if bad else 0)
           EOF
       - name: Live dry run (real sources, no writes)
         env:
