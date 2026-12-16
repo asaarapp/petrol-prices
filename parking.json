@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "verified_at": "2026-12-16",
+  "_doc": {
+    "about": "Parking SMS settings for the Petrol app (Android and iOS). The apps keep these exact values embedded and fetch this file at most once every 24 hours when the parking screen opens. A city that fails validation keeps its embedded values; a file that fails validation as a whole is ignored.",
+    "verified_at": "Date the values below were last checked (YYYY-MM-DD). Shown to users as the tariff date. Raise it when you edit anything; a file older than the copy the app already has is ignored.",
+    "cities": "code: AUH DXB SHJ AJM RAK FUJ UAQ. enabled: false shows the city as not available. verified: false shows the note to read the confirmation SMS. sms: 3-6 digits.",
+    "sms_format": "Letters A-Z a-z, digits and spaces, plus the tokens {em} (plate emirate code, e.g. AUH), {code} (plate code, e.g. 21), {num} (plate number, required), {tariff} (tariff key, only for a city with tariffs), {hours} (hours). A format without {hours} allows only hours [1].",
+    "tariffs": "key: 1-2 of A-Z 0-9. rate: AED per hour, 0.5-50, or null when unknown. daily_cap: null or 0.5-500 and not below rate; with a cap the cost is the cap for 24 hours and otherwise min(rate x hours, cap). hours: 1-12 whole numbers from 1 to 24, ascending, must include 1. rate_label.en must contain the rate number. curb: black or white tile.",
+    "texts": "Every text is an object with ar and en (required, up to 300 characters, one line) and optional hi, ml, ur, tl, bn. Without them the app translates the English text from its own tables, so keep the English unchanged when only the numbers stay the same.",
+    "no_tariffs": "A city with an empty tariffs list uses the city-level hours, rate and daily_cap."
+  },
+  "cities": [
+    {
+      "code": "AUH",
+      "enabled": true,
+      "verified": true,
+      "sms": "3009",
+      "sms_format": "{em}{code} {num} {tariff} {hours}",
+      "tariffs": [
+        {
+          "key": "S",
+          "name": { "ar": "فرعي", "en": "Standard" },
+          "curb": "black",
+          "rate": 2,
+          "daily_cap": 15,
+          "hours": [1, 2, 3, 4, 5, 6, 7, 24],
+          "rate_label": { "ar": "درهمان للساعة", "en": "2 AED/h" },
+          "max_note": { "ar": "الحد الأقصى 24 ساعة.", "en": "Max 24 hours." }
+        },
+        {
+          "key": "P",
+          "name": { "ar": "رئيسي", "en": "Premium" },
+          "curb": "white",
+          "rate": 3,
+          "daily_cap": null,
+          "hours": [1, 2, 3, 4],
+          "rate_label": { "ar": "3 دراهم للساعة", "en": "3 AED/h" },
+          "max_note": { "ar": "الحد الأقصى 4 ساعات.", "en": "Max 4 hours." }
+        }
+      ],
+      "paid_hours": {
+        "ar": "الأوقات المدفوعة: 8 صباحًا إلى 12 منتصف الليل، ما عدا الأحد والعطل العامة.",
+        "en": "Paid hours: 8 AM to midnight, except Sundays and public holidays."
+      },
+      "extra_note": {
+        "ar": "بعض مواقف أبوظبي مخصصة للسكان من 9 مساءً إلى 8 صباحًا، تأكد من اللوحة عند الموقف.",
+        "en": "Some Abu Dhabi spots are residents-only from 9 PM to 8 AM; check the sign."
+      }
+    },
+    {
+      "code": "SHJ",
+      "enabled": true,
+      "verified": false,
+      "sms": "5566",
+      "sms_format": "{em} {num} {hours}",
+      "tariffs": [],
+      "hours": [1, 2, 3, 5],
+      "rate": null,
+      "daily_cap": null,
+      "paid_hours": {
+        "ar": "تأكد من الأوقات والسعر من اللوحة الموجودة عند الموقف، فهي تختلف حسب المنطقة.",
+        "en": "Check hours and price on the sign at the spot; they vary by zone."
+      },
+      "extra_note": null
+    },
+    {
+      "code": "AJM",
+      "enabled": true,
+      "verified": false,
+      "sms": "5155",
+      "sms_format": "E {em} {code} {num}",
+      "tariffs": [],
+      "hours": [1],
+      "rate": null,
+      "daily_cap": null,
+      "paid_hours": {
+        "ar": "ساعة واحدة لكل رسالة. تأكد من الأوقات والسعر من اللوحة الموجودة عند الموقف.",
+        "en": "One hour per SMS. Check hours and price on the sign at the spot."
+      },
+      "extra_note": null
+    }
+  ]
+}
