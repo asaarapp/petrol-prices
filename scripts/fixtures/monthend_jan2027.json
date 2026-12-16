@@ -26,6 +26,15 @@
     {"at": "2026-12-27T08:00:00+04:00", "note": "watch window opens (27th): 5-min pace, nothing announced",
      "expect": {"published": [], "pushes": 0, "issues": [], "next_tick_s": 300}},
 
+    {"at": "2026-12-29T10:00:00+04:00", "note": "TRAP: two trusted sites write about January two days early and list the CURRENT prices (found by the search engine): an unchanged list from news is never a new month; nothing published",
+     "pages": {
+       "https://www.bing.com/news/search*": "<rss><channel><item><title>UAE petrol, diesel prices for January 2027: what motorists pay now</title><link>https://gulfnews.com/business/energy/sim-early-jan-2027</link><pubDate>Tue, 29 Dec 2026 05:30:00 GMT</pubDate></item><item><title>UAE fuel prices for January 2027 due this week</title><link>https://www.thenationalnews.com/business/sim-early-jan-2027</link><pubDate>Tue, 29 Dec 2026 05:40:00 GMT</pubDate></item></channel></rss>",
+       "https://gulfnews.com/business/energy/sim-early-jan-2027": "<p>UAE fuel prices for January 2027 are due this week. Motorists currently pay: Super 98 petrol costs Dh3.28 per litre, Special 95 petrol costs Dh3.16 per litre, E-Plus 91 petrol costs Dh3.09 per litre and diesel costs Dh4.24 per litre.</p>",
+       "https://www.thenationalnews.com/business/sim-early-jan-2027": "<p>The January 2027 fuel prices are due this week. Super 98 is Dh3.28 a litre, Special 95 is Dh3.16, E-Plus 91 is Dh3.09 and diesel is Dh4.24.</p>"
+     },
+     "expect": {"published": [], "pushes": 0, "issues": [], "next_tick_s": 60,
+                "files": {"prices.json": {"period": "2026-12", "month": "ديسمبر 2026", "super98": 3.28}}}},
+
     {"at": "2026-12-31T07:30:00+04:00", "note": "last day, hot part: 2-min pace",
      "expect": {"published": [], "pushes": 0, "issues": [], "next_tick_s": 120}},
 

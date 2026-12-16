@@ -1228,6 +1228,7 @@ def sim_fetch(url):
 # ===================================================================== one tick
 LAST_NEWS = {}     # code → utc time of the last search-engine query (throttle)
 TRIGGERS = {}      # code → utc time an unconfirmed reading or news item was first seen (1-min pace)
+SEEN = {}          # code → readings and story links already seen in this run
 
 
 def late_for(code, cfg, now, found):
@@ -1312,8 +1313,13 @@ def check_country(code, cfg, now_utc, dry):
             if not dry:
                 save(cfg["file"], out)
             return True, (code, cfg, label, prices, current, out), (period_str(target), prices, out.get("effective_from"))
-        if (readings or found) and code not in TRIGGERS:
-            TRIGGERS[code] = now_utc   # early trigger: poll the official channels every minute for a while
+        # early trigger: poll the official channels every minute for a while. Armed by something NEW only (a
+        # story that sits in a feed for days must not keep the 1-min pace, nor block it on the real day).
+        sig = set(readings) | {f[1] for f in found}
+        new = sig - SEEN.setdefault(code, set())
+        SEEN[code] |= sig
+        if new and (code not in TRIGGERS or (now_utc - TRIGGERS[code]).total_seconds() >= TRIGGER_FOR_S):
+            TRIGGERS[code] = now_utc
             print(code, "early trigger: polling official channels every", TRIGGER_EVERY_S, "s")
         # doubt = a rejected or conflicting reading, or the window is ending and nothing was confirmed.
         # (one source waiting for a second is normal for a few minutes after an announcement: no issue yet)
@@ -1411,6 +1417,7 @@ def simulate(path, out_dir=None):
     TRIGGERS.clear()
     ITEM.clear()
     PAGE_CACHE.clear()
+    SEEN.clear()
     fetch = sim_fetch
     def sim_issue(code, cfg, label, problems, found):   # same dedup as the real one: one issue per country + period
         if not any(i["country"] == code and i["label"] == label for i in SIM.issues):
