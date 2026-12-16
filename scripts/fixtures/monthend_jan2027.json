@@ -96,7 +96,7 @@
        "https://qna.org.qa/en/Pages/RSS-Feeds/Economy-Local": "<rss><channel><item><guid>1</guid><link>https://qna.org.qa/en/News-Area/News/2027-01/01/sim-qatarenergy-sets-fuel-prices-for-january-2027</link><title>QatarEnergy Sets Fuel Prices for January 2027</title><description>Doha, January 01 (QNA) - QatarEnergy announced the diesel and gasoline prices for January 2027.</description><pubDate>Fri, 01 Jan 2027 09:40:00 Z</pubDate></item></channel></rss>",
        "https://qna.org.qa/en/News-Area/News/2027-01/01/sim-qatarenergy-sets-fuel-prices-for-january-2027": "<p>QatarEnergy Sets Fuel Prices for January 2027 Doha, January 01 (QNA) - QatarEnergy announced the diesel and gasoline prices for January 2027. QatarEnergy set the prices for Diesel at QAR 2.05/liter, Super Gasoline (95) at QAR 2.15/liter, and Premium Gasoline (91) at QAR 2.00/liter, respectively. (QNA)</p>"
      },
-     "expect": {"published": ["QA 2027-01"], "issues": [],
+     "expect": {"published": ["QA 2027-01"], "pushes": 7, "issues": [],
                 "files": {"prices_qa.json": {"period": "2027-01", "month": "يناير 2027", "special95": 2.15, "prev_special95": 2.1, "eplus91": 2.0,
                                              "diesel": 2.05, "verified": true, "effective_from": "2027-01-01", "valid_until": "2027-01-31"}}}},
 
@@ -107,7 +107,7 @@
        "https://www.bing.com/news/search*": "<rss><channel><item><title>Oman announces fuel prices for January 2027</title><link>https://timesofoman.com/article/sim-jan-2027</link><pubDate>Fri, 01 Jan 2027 10:40:00 GMT</pubDate></item></channel></rss>",
        "https://timesofoman.com/article/sim-jan-2027": "<p>Fuel prices for January 2027 in Oman: M95 239 baisa, M91 229 baisa, diesel 430 baisa.</p>"
      },
-     "expect": {"published": ["OM 2027-01"], "issues": [],
+     "expect": {"published": ["OM 2027-01"], "pushes": 7, "issues": [],
                 "files": {"prices_om.json": {"period": "2027-01", "month": "يناير 2027", "special95": 0.239, "eplus91": 0.229, "diesel": 0.43,
                                              "prev_diesel": 0.444, "diesel_card": 0.258, "effective_from": "2027-01-01", "valid_until": "2027-01-31"}}}},
 
@@ -118,7 +118,7 @@
        "https://www.bing.com/news/search*": "<rss><channel><item><title>Kuwait sets gasoline prices for first quarter of 2027</title><link>https://www.arabtimesonline.com/news/sim-q1-2027</link><pubDate>Fri, 01 Jan 2027 10:50:00 GMT</pubDate></item></channel></rss>",
        "https://www.arabtimesonline.com/news/sim-q1-2027": "<p>KUWAIT CITY, Jan 1: Gasoline prices from January 1 to March 31, 2027: Ultra (98-octane) gasoline at 250 fils per litre, Premium (91-octane) at 85 fils per litre, and Special (95-octane) at 105 fils per litre. Diesel stays at 115 fils per litre.</p>"
      },
-     "expect": {"published": ["KW 2027-01"], "issues": [],
+     "expect": {"published": ["KW 2027-01"], "pushes": 7, "issues": [],
                 "files": {"prices_kw.json": {"period": "2027-01", "month": "يناير 2027", "quarter": "2027-Q1", "super98": 0.25, "prev_super98": 0.275,
                                              "special95": 0.105, "eplus91": 0.085, "diesel": 0.115, "effective_from": "2027-01-01", "valid_until": "2027-03-31"}}}},
 
@@ -129,7 +129,7 @@
        "https://www.bing.com/news/search*": "<rss><channel><item><title>Fuel prices in Bahrain for January 2027</title><link>https://www.gdnonline.com/Details/sim-jan-2027</link><pubDate>Fri, 01 Jan 2027 12:15:00 GMT</pubDate></item></channel></rss>",
        "https://www.gdnonline.com/Details/sim-jan-2027": "<p>Fuel prices for January 2027: Jayyid (91): BD0.220, Mumtaz (95): BD0.240, Super (98): BD0.380, Diesel: BD0.245.</p>"
      },
-     "expect": {"published": ["BH 2027-01"], "issues": [],
+     "expect": {"published": ["BH 2027-01"], "pushes": 7, "issues": [],
                 "files": {"prices_bh.json": {"period": "2027-01", "month": "يناير 2027", "super98": 0.38, "special95": 0.24, "eplus91": 0.22, "diesel": 0.245,
                                              "prev_super98": 0.378, "effective_from": "2027-01-02", "verified": true}}}},
 

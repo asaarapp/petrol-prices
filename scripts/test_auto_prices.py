@@ -290,7 +290,9 @@ class MonthEnd(unittest.TestCase):
             if name.endswith(".json"):
                 ok, report = a.simulate(os.path.join(root, name))
                 self.assertTrue(ok, json.dumps([s for s in report["steps"] if "FAIL" in s], ensure_ascii=False, indent=1))
-                self.assertEqual(len(report["pushes"]), 14)
+                self.assertEqual(len(report["pushes"]), 42)          # 6 countries x 7 messages, each exactly once
+                self.assertEqual({f: d["period"] for f, d in report["files"].items()}, {c["file"]: "2027-01" for c in C.values()})
+                self.assertEqual((report["files"]["prices_bh.json"]["effective_from"], report["files"]["prices_kw.json"]["quarter"]), ("2027-01-02", "2027-Q1"))
                 self.assertTrue(all(m["data"]["sha"] == "SIMULATED" for m in report["pushes"]))
         # the real files were never touched
         after = {c["file"]: open(os.path.join(real, c["file"]), "rb").read() for c in C.values()}
