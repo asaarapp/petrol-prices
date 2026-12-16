@@ -26,6 +26,15 @@
     {"at": "2026-12-27T08:00:00+04:00", "note": "watch window opens (27th): 5-min pace, nothing announced",
      "expect": {"published": [], "pushes": 0, "issues": [], "next_tick_s": 300}},
 
+    {"at": "2026-12-29T10:00:00+04:00", "note": "TRAP: two trusted sites write about January two days early and list the CURRENT prices (found by the search engine): an unchanged list from news is never a new month; nothing published",
+     "pages": {
+       "https://www.bing.com/news/search*": "<rss><channel><item><title>UAE petrol, diesel prices for January 2027: what motorists pay now</title><link>https://gulfnews.com/business/energy/sim-early-jan-2027</link><pubDate>Tue, 29 Dec 2026 05:30:00 GMT</pubDate></item><item><title>UAE fuel prices for January 2027 due this week</title><link>https://www.thenationalnews.com/business/sim-early-jan-2027</link><pubDate>Tue, 29 Dec 2026 05:40:00 GMT</pubDate></item></channel></rss>",
+       "https://gulfnews.com/business/energy/sim-early-jan-2027": "<p>UAE fuel prices for January 2027 are due this week. Motorists currently pay: Super 98 petrol costs Dh3.28 per litre, Special 95 petrol costs Dh3.16 per litre, E-Plus 91 petrol costs Dh3.09 per litre and diesel costs Dh4.24 per litre.</p>",
+       "https://www.thenationalnews.com/business/sim-early-jan-2027": "<p>The January 2027 fuel prices are due this week. Super 98 is Dh3.28 a litre, Special 95 is Dh3.16, E-Plus 91 is Dh3.09 and diesel is Dh4.24.</p>"
+     },
+     "expect": {"published": [], "pushes": 0, "issues": [], "next_tick_s": 60,
+                "files": {"prices.json": {"period": "2026-12", "month": "ديسمبر 2026", "super98": 3.28}}}},
+
     {"at": "2026-12-31T07:30:00+04:00", "note": "last day, hot part: 2-min pace",
      "expect": {"published": [], "pushes": 0, "issues": [], "next_tick_s": 120}},
 
@@ -59,18 +68,18 @@
 
     {"at": "2026-12-31T16:00:00+04:00", "note": "TRAP: one site reports Qatar 95 up 24 % (a move over 15 % from one publisher): held, no push",
      "pages": {
-       "https://news.google.com/rss/search*": "<rss><channel><item><title>QatarEnergy announces fuel prices for January 2027</title><link>https://thepeninsulaqatar.com/article/sim-jan-2027</link><source url=\"https://thepeninsulaqatar.com\">The Peninsula</source></item></channel></rss>",
+       "https://news.google.com/rss/search*": "<rss><channel><item><title>QatarEnergy announces fuel prices for January 2027</title><link>https://thepeninsulaqatar.com/article/sim-jan-2027</link><source url=\"https://thepeninsulaqatar.com\">The Peninsula</source><pubDate>Thu, 31 Dec 2026 11:30:00 GMT</pubDate></item></channel></rss>",
        "https://thepeninsulaqatar.com/article/sim-jan-2027": "<p>QatarEnergy announced fuel prices for January 2027. Super grade petrol QR2.60 per litre. Premium grade petrol QR2.05 per litre. Diesel QR2.05 per litre.</p>"
      },
      "expect": {"published": [], "pushes": 0, "issues": [], "next_tick_s": 60,
                 "files": {"prices_qa.json": {"period": "2026-12", "special95": 2.1}}}},
 
-    {"at": "2027-01-01T08:00:00+04:00", "note": "1 Jan morning, Qatar and Oman still unconfirmed: one GitHub issue each for the owner",
+    {"at": "2027-01-01T08:00:00+04:00", "note": "1 Jan morning, Qatar, Oman and Kuwait (new quarter) still unconfirmed: one GitHub issue each for the owner",
      "pages": {
-       "https://news.google.com/rss/search*": "<rss><channel><item><title>QatarEnergy announces fuel prices for January 2027</title><link>https://thepeninsulaqatar.com/article/sim-jan-2027</link><source url=\"https://thepeninsulaqatar.com\">The Peninsula</source></item></channel></rss>",
+       "https://news.google.com/rss/search*": "<rss><channel><item><title>QatarEnergy announces fuel prices for January 2027</title><link>https://thepeninsulaqatar.com/article/sim-jan-2027</link><source url=\"https://thepeninsulaqatar.com\">The Peninsula</source><pubDate>Thu, 31 Dec 2026 11:30:00 GMT</pubDate></item></channel></rss>",
        "https://thepeninsulaqatar.com/article/sim-jan-2027": "<p>QatarEnergy announced fuel prices for January 2027. Super grade petrol QR2.60 per litre. Premium grade petrol QR2.05 per litre. Diesel QR2.05 per litre.</p>"
      },
-     "expect": {"published": [], "pushes": 0, "issues": ["QA", "OM"],
+     "expect": {"published": [], "pushes": 0, "issues": ["QA", "OM", "KW"],
                 "files": {"prices_qa.json": {"period": "2026-12", "special95": 2.1}}}},
 
     {"at": "2027-01-01T11:40:00+03:00", "note": "Saudi: the price-setter's page shows January 2027 (official alone is enough); kerosene carried, dated from the 1st",
@@ -80,6 +89,52 @@
      "expect": {"published": ["SA 2027-01"], "pushes": 7, "issues": [],
                 "files": {"prices_sa.json": {"period": "2027-01", "super98": 3.7, "prev_super98": 3.89, "special95": 2.33, "eplus91": 2.18,
                                              "diesel": 1.79, "kerosene": 1.8, "prev_kerosene": 1.75, "effective_from": "2027-01-01",
-                                             "valid_until": null, "period_label_ar": "أسعار شهر يناير 2027، سارية من 1 يناير 2027"}}}}
+                                             "valid_until": null, "period_label_ar": "أسعار شهر يناير 2027، سارية من 1 يناير 2027"}}}},
+
+    {"at": "2027-01-01T13:00:00+03:00", "note": "Qatar: the official agency's feed carries the January list (official alone, move under 15 %): published",
+     "pages": {
+       "https://qna.org.qa/en/Pages/RSS-Feeds/Economy-Local": "<rss><channel><item><guid>1</guid><link>https://qna.org.qa/en/News-Area/News/2027-01/01/sim-qatarenergy-sets-fuel-prices-for-january-2027</link><title>QatarEnergy Sets Fuel Prices for January 2027</title><description>Doha, January 01 (QNA) - QatarEnergy announced the diesel and gasoline prices for January 2027.</description><pubDate>Fri, 01 Jan 2027 09:40:00 Z</pubDate></item></channel></rss>",
+       "https://qna.org.qa/en/News-Area/News/2027-01/01/sim-qatarenergy-sets-fuel-prices-for-january-2027": "<p>QatarEnergy Sets Fuel Prices for January 2027 Doha, January 01 (QNA) - QatarEnergy announced the diesel and gasoline prices for January 2027. QatarEnergy set the prices for Diesel at QAR 2.05/liter, Super Gasoline (95) at QAR 2.15/liter, and Premium Gasoline (91) at QAR 2.00/liter, respectively. (QNA)</p>"
+     },
+     "expect": {"published": ["QA 2027-01"], "pushes": 7, "issues": [],
+                "files": {"prices_qa.json": {"period": "2027-01", "month": "يناير 2027", "special95": 2.15, "prev_special95": 2.1, "eplus91": 2.0,
+                                             "diesel": 2.05, "verified": true, "effective_from": "2027-01-01", "valid_until": "2027-01-31"}}}},
+
+    {"at": "2027-01-01T15:00:00+04:00", "note": "Oman (no official channel a robot can read): the followed feed + a second publisher agree: published, card price kept",
+     "pages": {
+       "https://www.omanobserver.om/rssFeed/1": "<rss><channel><item><title><![CDATA[Oman fuel prices for January 2027 announced]]></title><link><![CDATA[https://www.omanobserver.om/article/sim-jan-2027]]></link><pubDate>Fri, 01 Jan 2027 14:30:00 +0400</pubDate></item></channel></rss>",
+       "https://www.omanobserver.om/article/sim-jan-2027": "<p>Oman fuel prices for January 2027 announced. M95 at 239 baisa per litre, M91 at 229 baisa per litre and diesel at 430 baisa per litre.</p>",
+       "https://www.bing.com/news/search*": "<rss><channel><item><title>Oman announces fuel prices for January 2027</title><link>https://timesofoman.com/article/sim-jan-2027</link><pubDate>Fri, 01 Jan 2027 10:40:00 GMT</pubDate></item></channel></rss>",
+       "https://timesofoman.com/article/sim-jan-2027": "<p>Fuel prices for January 2027 in Oman: M95 239 baisa, M91 229 baisa, diesel 430 baisa.</p>"
+     },
+     "expect": {"published": ["OM 2027-01"], "pushes": 7, "issues": [],
+                "files": {"prices_om.json": {"period": "2027-01", "month": "يناير 2027", "special95": 0.239, "eplus91": 0.229, "diesel": 0.43,
+                                             "prev_diesel": 0.444, "diesel_card": 0.258, "effective_from": "2027-01-01", "valid_until": "2027-01-31"}}}},
+
+    {"at": "2027-01-01T14:30:00+03:00", "note": "Kuwait: a dated feed title that names no month + a second publisher: the new quarter is published with its label",
+     "pages": {
+       "https://timeskuwait.com/feed/": "<rss><channel><item><title>Kuwait cuts price of Ultra Gasoline by 25 fils for three months</title><link>https://timeskuwait.com/sim-q1-2027/</link><pubDate>Fri, 01 Jan 2027 11:00:00 +0000</pubDate></item></channel></rss>",
+       "https://timeskuwait.com/sim-q1-2027/": "<p>The committee reviewing state subsidies has cut the price of Ultra gasoline (98 octane) by 25 fils per litre to 250 fils, effective January 1 through March 31, 2027. Under the revised pricing: Ultra gasoline (98 octane): 250 fils per litre (down from 275 fils) Premium gasoline (91 octane): 85 fils per litre Special gasoline (95 octane): 105 fils per litre Diesel: 115 fils per litre Kerosene: 115 fils per litre</p>",
+       "https://www.bing.com/news/search*": "<rss><channel><item><title>Kuwait sets gasoline prices for first quarter of 2027</title><link>https://www.arabtimesonline.com/news/sim-q1-2027</link><pubDate>Fri, 01 Jan 2027 10:50:00 GMT</pubDate></item></channel></rss>",
+       "https://www.arabtimesonline.com/news/sim-q1-2027": "<p>KUWAIT CITY, Jan 1: Gasoline prices from January 1 to March 31, 2027: Ultra (98-octane) gasoline at 250 fils per litre, Premium (91-octane) at 85 fils per litre, and Special (95-octane) at 105 fils per litre. Diesel stays at 115 fils per litre.</p>"
+     },
+     "expect": {"published": ["KW 2027-01"], "pushes": 7, "issues": [],
+                "files": {"prices_kw.json": {"period": "2027-01", "month": "يناير 2027", "quarter": "2027-Q1", "super98": 0.25, "prev_super98": 0.275,
+                                             "special95": 0.105, "eplus91": 0.085, "diesel": 0.115, "effective_from": "2027-01-01", "valid_until": "2027-03-31"}}}},
+
+    {"at": "2027-01-01T15:20:00+03:00", "note": "Bahrain: the committee's list on the 1st, octane in brackets, from the followed feed + a second publisher: published, in force on the 2nd",
+     "pages": {
+       "https://www.newsofbahrain.com/rss": "<rss><channel><item><title>Bahrain announces fuel prices for January 2027</title><link>https://www.newsofbahrain.com/bahrain/sim-jan-2027.html</link><pubDate>Fri, 01 Jan 2027 12:10:00 GMT</pubDate></item></channel></rss>",
+       "https://www.newsofbahrain.com/bahrain/sim-jan-2027.html": "<p>The Fuel Pricing and Monitoring Committee has approved the fuel prices for January 2027. The approved prices per litre are as follows: Jayyid (91): BD0.220 Mumtaz (95): BD0.240 Super (98): BD0.380 Diesel: BD0.245</p>",
+       "https://www.bing.com/news/search*": "<rss><channel><item><title>Fuel prices in Bahrain for January 2027</title><link>https://www.gdnonline.com/Details/sim-jan-2027</link><pubDate>Fri, 01 Jan 2027 12:15:00 GMT</pubDate></item></channel></rss>",
+       "https://www.gdnonline.com/Details/sim-jan-2027": "<p>Fuel prices for January 2027: Jayyid (91): BD0.220, Mumtaz (95): BD0.240, Super (98): BD0.380, Diesel: BD0.245.</p>"
+     },
+     "expect": {"published": ["BH 2027-01"], "pushes": 7, "issues": [],
+                "files": {"prices_bh.json": {"period": "2027-01", "month": "يناير 2027", "super98": 0.38, "special95": 0.24, "eplus91": 0.22, "diesel": 0.245,
+                                             "prev_super98": 0.378, "effective_from": "2027-01-02", "verified": true}}}},
+
+    {"at": "2027-01-02T09:00:00+04:00", "note": "2 Jan: all six countries are on January 2027; nothing more to publish, no push, no issue",
+     "expect": {"published": [], "pushes": 0, "issues": []}}
+
   ]
 }

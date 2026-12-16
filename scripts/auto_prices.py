@@ -30,6 +30,16 @@ Month-end round (12 Dec 2026, PLAN: _store/petrol-monthend-2026-12-12/PLAN.md):
   • --simulate FIXTURE: a fake month change through the whole pipeline in a temp folder (no git, no push,
     no issue). Fake prices can never reach users.
 
+Reliability round (16 Dec 2026), every point checked against the real pages of Oct–Dec 2026:
+  • WAM's Telegram post is a headline + a link: the numbers are in the wam.ae story, so the link is followed.
+  • aramco.com prints the value ABOVE the name («2.18 Gasoline 91»): the table is read in the layout it has.
+  • An octane in brackets or with the word octane («Jayyid (91)», «Ultra (98-octane)», «Super Gasoline (95)») is
+    not a price; a number followed by % is not a price; «0.247 dinar for Mumtaz» (price first) is skipped.
+  • A move over 40 % can be read (second pass inside the plausible range); it still needs the stricter proof.
+  • Search results are dated: stories older than 4 days, of another year, previews («will prices drop?») and
+    lists identical to the file from a news site before the announcement day are never a source.
+  • The owner is told earlier (20:00 on the announcement day), and when a push or a commit failed.
+
 Modes:
   python3 scripts/auto_prices.py                 one tick (watchdog / heartbeat)
   python3 scripts/auto_prices.py --loop 330      keep ticking while a window is open (2 / 5 min, 1 min after a trigger)
@@ -56,19 +66,27 @@ TRIGGER_EVERY_S = 60       # 1 min while a news trigger is waiting for the offic
 TRIGGER_FOR_S = 60 * 60    # how long a trigger keeps the 1-min pace
 NEWS_EVERY_S = 10 * 60     # search engines (Google/Bing RSS) at most every 10 min per country
 CDN_WAIT_S = 7 * 60        # push only after raw.githubusercontent.com serves the new period (max-age 300)
+NEWS_MAX_AGE_D = 4         # a search result older than this is last month's (or last year's) story
+PAGE_CACHE_S = 10 * 60     # a story page is fetched at most every 10 min (listing pages are never cached)
+HELD_ALERT_S = 20 * 60     # the official source is read but the rule still holds it: tell the owner after 20 min
 RAW = "https://raw.githubusercontent.com/asaarapp/petrol-prices/"
 
-# Arabic search word «الوقود» for WAM's Telegram preview search
+# Arabic search words for WAM's Telegram preview search. The Oct and Nov 2026 headlines said «الجازولين والديزل»
+# without «الوقود», so both words are searched (and the latest posts are read too).
 _Q_FUEL = urllib.parse.quote("الوقود")
+_Q_GASOLINE = urllib.parse.quote("الجازولين")
 
 COUNTRIES = {
     "AE": {"file": "prices.json", "name": "UAE", "ar": "الإمارات", "words": ["uae", "emirates"],
            "labels": [r"super\s*[\"“”'«»]?\s*98[\"“”'«»]?", r"special\s*[\"“”'«»]?\s*95[\"“”'«»]?",
                       r"e[\s\-]?plus(?:\s*[\"“”'«»]?\s*91[\"“”'«»]?)?", r"diesel"],
            "labels_ar": [r"سوبر\s*[\"“”'«»]?\s*98", r"خصوصي\s*[\"“”'«»]?\s*95", r"(?:إي|اي|ئي)\s*-?\s*بلس(?:\s*[\"“”'«»]?\s*91)?", r"ديزل"],
-           # official: WAM's own public Telegram channel preview (posts 09:49–11:11 UAE time on the last day, Oct 2024–Sep 2026)
-           "official": [{"url": "https://t.me/s/WAMNEWS_AR?q=" + _Q_FUEL, "kind": "telegram", "pub": "wam.ae"},
-                        {"url": "https://t.me/s/WAMNEWS_AR", "kind": "telegram", "pub": "wam.ae"}],   # search + latest posts
+           # official: WAM's own public Telegram channel preview (posts 09:49–12:07 UAE time on the last day,
+           # Oct 2024–Nov 2026). A post = headline + link to the wam.ae story that lists the prices.
+           "official": [{"url": "https://t.me/s/WAMNEWS_AR", "kind": "telegram", "pub": "wam.ae"},   # latest posts
+                        {"url": "https://t.me/s/WAMNEWS_AR?q=" + _Q_GASOLINE, "kind": "telegram", "pub": "wam.ae"},
+                        {"url": "https://t.me/s/WAMNEWS_AR?q=" + _Q_FUEL, "kind": "telegram", "pub": "wam.ae"}],
+           "official_works": True,   # an unchanged list is taken from the official source only
            "feeds": ["https://www.uaebarq.ae/ar/?s=%D8%A7%D9%84%D9%88%D9%82%D9%88%D8%AF&feed=rss2",
                      "https://www.uaebarq.ae/en/?s=fuel+prices&feed=rss2",
                      "https://www.khaleejtimes.com/stories.rss",
@@ -85,35 +103,58 @@ COUNTRIES = {
            "extras": {"kerosene": (r"kerosene", r"(?:ال)?كيروسين", (0.5, 3.0))},
            # Dec 2026 list was live on the 1st (station posts 1 Dec 11:40); older pattern = 10th/11th.
            # The bot watches both and dates the list by the day it was first seen (see effective_from()).
+           "official_works": True,
            "milli": False, "days": "monthly_sa", "tz": 3, "eff_day": 1},
     "QA": {"file": "prices_qa.json", "name": "Qatar", "ar": "قطر", "words": ["qatar", "qatarenergy"],
-           "labels": [None, r"super(?:\s*(?:grade|gasoline|petrol))?(?:\s*95)?", r"premium(?:\s*(?:grade|gasoline|petrol))?(?:\s*91)?", r"diesel"],
-           "labels_ar": [None, r"(?:ال)?جازولين\s*95", r"(?:ال)?جازولين\s*91", r"(?:ال)?ديزل"],
-           "official": [{"url": "https://qna.org.qa/en/Pages/RSS-Feeds/Economy-Local", "kind": "rss", "pub": "qna.org.qa"}],
+           # QNA wrote «gasoline 95 (Super)» in Feb 2026 and «Super Gasoline (95)» in Nov 2026: both are read
+           "labels": [None, r"(?:gasoline|petrol)\s*95|super(?:[\s\-]*(?:grade|gasoline|petrol))?(?:\s*95)?",
+                      r"(?:gasoline|petrol)\s*91|premium(?:[\s\-]*(?:grade|gasoline|petrol))?(?:\s*91)?", r"diesel"],
+           "labels_ar": [None, r"(?:ال)?(?:جازولين|بنزين)\s*95|(?:ال)?(?:جازولين|بنزين)\s+(?:ال)?سوبر",
+                         r"(?:ال)?(?:جازولين|بنزين)\s*91|(?:ال)?(?:جازولين|بنزين)\s+(?:ال)?ممتاز", r"(?:ال)?ديزل"],
+           "official": [{"url": "https://qna.org.qa/en/Pages/RSS-Feeds/Economy-Local", "kind": "rss", "pub": "qna.org.qa"},
+                        {"url": "https://qna.org.qa/ar/Pages/RSS-Feeds/Economy-Local", "kind": "rss", "pub": "qna.org.qa"}],
+           "official_works": True,
            "milli": False, "days": "monthly_end", "tz": 3, "eff_day": 1},
     "OM": {"file": "prices_om.json", "name": "Oman", "ar": "عُمان", "words": ["oman", "muscat"],
            "labels": [None, r"m\s*95|95\s*octane|super", r"m\s*91|91\s*octane|regular", r"diesel"],
+           # ONA answers 403 to every robot (checked 16 Dec 2026): Oman is confirmed by 2 news publishers
            "official": [{"url": "https://omannews.gov.om/rss.ona", "kind": "rss", "pub": "omannews.gov.om"}],
+           # no official channel a robot may read (see NO_OFFICIAL_CHANNEL): the state-owned daily's feed is followed
+           "feeds": ["https://www.omanobserver.om/rssFeed/1"],
            "milli": True, "days": "monthly_end", "tz": 4, "eff_day": 1},
     "KW": {"file": "prices_kw.json", "name": "Kuwait", "ar": "الكويت", "words": ["kuwait", "knpc"],
-           "labels": [r"ultra(?:\s*98)?", r"super(?:\s*95)?", r"premium(?:\s*91)?", r"diesel"],
+           # «Ultra (98-octane) … Premium (91-octane) … Special (95-octane)» (the Dec 2025 decision as published)
+           "labels": [r"ultra(?:\s*98)?", r"(?:super|special)(?:\s*95)?", r"premium(?:\s*91)?", r"diesel"],
+           # KUNA's site is a script app whose API robots.txt forbids; The Times Kuwait published the Jul 2026 decision
+           # the same morning («Kuwait raises price of Ultra Gasoline by 50 fils for three months», 1 Jul 07:42)
+           "feeds": ["https://timeskuwait.com/feed/"],
            "milli": True, "days": "quarterly", "tz": 3, "eff_day": 1},
     "BH": {"file": "prices_bh.json", "name": "Bahrain", "ar": "البحرين", "words": ["bahrain"],
+           # «Jayyid (91): BD0.235 … Mumtaz (95): BD0.277 … Super (98): BD0.410» (bna.bh answers 403 to robots)
            "labels": [r"super(?:\s*98)?", r"mumtaz(?:\s*95)?", r"jayyid(?:\s*91)?", r"diesel"],
+           "feeds": ["https://www.newsofbahrain.com/rss"],
            "milli": True, "days": "any", "tz": 3, "eff_day": None},
 }
 for _code, _cfg in COUNTRIES.items():
     _cfg["code"] = _code
 
-# Announcement calendar (verified 12 Dec 2026; sources in PLAN.md §1). Local time of the country.
+# Announcement calendar (verified 12 and 16 Dec 2026 on the published stories). Local time of the country.
 CALENDAR = {
-    "AE": "monthly: last day of the month (WAM ~10:00–11:15), effective the 1st",
-    "QA": "monthly: last day of the month (QatarEnergy via QNA), effective the 1st",
-    "OM": "monthly: around the last day (publisher/day not verified), effective the 1st",
+    "AE": "monthly: last day of the month (WAM story 09:49–11:56, Telegram post up to 12:07), effective the 1st",
+    "QA": "monthly: last day of the month (QatarEnergy via QNA, from the early morning), effective the 1st",
+    "OM": "monthly: around the last day; petrol is capped and often not announced at all, effective the 1st",
     "SA": "monthly: Dec 2026 list live on the 1st; older pattern 10th/11th, both watched",
-    "BH": "monthly since 2025: committee, 1st–2nd (Nov 2026: 2 Nov), effective the day announced",
-    "KW": "quarterly: a few days before the quarter, effective the 1st of the quarter",
+    "BH": "monthly since 2025: committee on the 1st (Dec 2026: 1 Dec 15:08), effective the 2nd",
+    "KW": "quarterly: about 3 days before the quarter (29 Dec 2025 for Q1 2026), effective the 1st of the quarter",
 }
+
+# Bahrain, Oman, Kuwait: checked 16 Dec 2026, there is NO official channel a robot can read, so these three are
+# confirmed by two independent publishers. Do not «fix» this by adding a Telegram channel that only carries the
+# agency's name: t.me/bna_ar is a crypto-signals channel, t.me/bna_bh a private person, t.me/bnaarabic (2023),
+# t.me/omannews (2024) and t.me/kunanews (2020) are abandoned, and none is linked from the agency's site.
+# t.me/KNPCofficial is real but silent since Apr 2025 and never carried prices. bna.bh, omannews.gov.om,
+# moo.gov.bh, mem.gov.om, nss.gov.om and bapcoenergies.com answer robots with 403 / a captcha.
+NO_OFFICIAL_CHANNEL = ("BH", "OM", "KW")
 
 # Publishers that ARE the price-setter or its official news agency.
 PRIMARY = ("aramco.com", "wam.ae", "qna.org.qa", "bna.bh", "kuna.net.kw", "omannews.gov.om", "spa.gov.sa", "qatarenergy.qa")
@@ -151,6 +192,13 @@ def period_str(d):
 
 def ar_label(d):
     return f"{AR_MONTHS[d.month - 1]} {d.year}"
+
+
+def form_year(month, now):
+    """Year of a month typed without its year (the owner's form): the one nearest to today, from 6 months back
+    to 5 months ahead. «يناير» typed on 31 Dec 2026 → 2027; «ديسمبر» typed on 2 Jan 2027 → 2026."""
+    return min((now.year - 1, now.year, now.year + 1),
+               key=lambda y: abs((y - now.year) * 12 + month - now.month + 0.5))
 
 
 def file_period(data):
@@ -218,13 +266,14 @@ def expected_period(code, now):
 def effective_from(code, cfg, period, seen=None):
     """First day the prices apply. `seen` = local date the new list was first confirmed (for SA and BH,
     whose day is not fixed): SA seen on the 9th–15th of its month → the 11th (old pattern), else the 1st;
-    BH → the day it was announced (never before the 1st of its month)."""
+    BH → the 2nd of its month when the list is seen by then (every 2026 list was announced on the 1st and
+    took effect on the 2nd), else the day it was seen."""
     if code == "SA" and seen is not None and seen.year == period.year and seen.month == period.month and 9 <= seen.day <= 15:
         return datetime.date(period.year, period.month, 11).isoformat()
     if cfg.get("eff_day") is None:
         if seen is None:
             return None
-        return max(seen, period).isoformat()
+        return max(seen, period + datetime.timedelta(days=1)).isoformat()
     return datetime.date(period.year, period.month, cfg["eff_day"]).isoformat()
 
 
@@ -303,16 +352,39 @@ def active(code, cfg, data, now):
 
 # ===================================================================== fetching & parsing
 def fetch(url):
-    if requests is None:
-        return ""
+    """GET → text, or "" (never raises). Works without `requests` too (a failed pip install must not stop the bot)."""
     try:
-        r = requests.get(url, headers=UA, timeout=25)
+        if requests is None:
+            import urllib.request
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=25) as r:
+                return r.read().decode("utf-8", "replace")
+        r = requests.get(url, headers=UA, timeout=(10, 25))
         if r.status_code == 200:
+            if "charset" not in r.headers.get("content-type", "").lower():
+                return r.content.decode("utf-8", "replace")   # no charset given: Arabic pages are UTF-8, not Latin-1
             return r.text
         print("fetch", r.status_code, url)
     except Exception as e:
         print("fetch failed", url, type(e).__name__)
     return ""
+
+
+PAGE_CACHE = {}   # story url → (epoch, text)
+
+
+def fetch_cached(url, ttl=PAGE_CACHE_S):
+    """A story page (not a listing): fetched at most every `ttl` seconds, so a tick stays short."""
+    if SIM is not None:
+        return fetch(url)
+    hit = PAGE_CACHE.get(url)
+    if hit and time.time() - hit[0] < ttl:
+        return hit[1]
+    text = fetch(url)
+    if text:
+        if len(PAGE_CACHE) > 300:
+            PAGE_CACHE.clear()
+        PAGE_CACHE[url] = (time.time(), text)
+    return text
 
 
 def clean(text):
@@ -323,28 +395,70 @@ def clean(text):
 
 AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789.")
 BIDI = dict.fromkeys(map(ord, "‎‏‪‫‬‭‮⁦⁧⁨⁩"), None)
-OTHER_GRADE = r"diesel|premium|super|special|e-?plus|ultra|gasoline\s*9|ديزل|ممتاز|سوبر|خاص|خصوصي|بلس|جازولين\s*9|بنزين\s*9"
+OTHER_GRADE = (r"diesel|premium|super|special|e-?plus|ultra|mumtaz|jayyid|\bm\s?9[15]\b|gasoline\s*9|"
+               r"ديزل|ممتاز|سوبر|خاص|خصوصي|بلس|جازولين\s*9|بنزين\s*9")
+_SUB_UNITS = ("fils", "baisa", "baisas", "baiza", "baizas", "bz", "halala", "halalas", "فلس", "فلسا", "فلساً", "هللة", "بيسة")   # 1/1000 or 1/100 of the currency
+_DEC_COMMA = re.compile(r"[,،٬]\d+")     # «2,05»: a decimal comma; reading «2» would be a wrong price
+_NUM = re.compile(r"(\d{1,4}(?:\.\d{1,3})?)(?:\s*(fils|bai[sz]as?|bz|halalas?|فلسا?ً?|هللة|بيسة|ريال|riyal|qr|sar|dhs|aed|kd|bd|omr))?", re.I)
+_PERCENT = re.compile(r"\s*(?:%|٪|per\s?cent|في\s+الم[ئا]ة|بالم[ئا]ة)", re.I)
+_OCTANE_WORD = r"(?:octane|ron\b|أوكتان|اوكتان)"
+# «0.247 dinar for Mumtaz (95)»: the price stands BEFORE its grade, so the number after the name is the next grade's
+_PRICE_FIRST = re.compile(r"(?:dinars?|fils|bai[sz]as?|riyals?|dirhams?|lit(?:re|er))\s+for\s+(?:the\s+)?$", re.I)
+
+
+def _octane(text, n):
+    """The number is the grade's octane, not a price: «(95)», «"98"», «91-octane», «octane 95»."""
+    if n.group(1) not in ("91", "95", "98") or n.group(2):
+        return False
+    before = text[max(0, n.start() - 12):n.start()].rstrip()
+    after = text[n.end(1):n.end(1) + 12].lstrip()
+    if re.match(r"-?\s*" + _OCTANE_WORD, after, flags=re.I) or re.search(_OCTANE_WORD + r"$", before, flags=re.I):
+        return True
+    return before[-1:] in tuple("([«\"“'") and after[:1] in tuple(")]»\"”'")
 
 
 def read_number(text, label, milli, cur, rng=None):
-    """First plausible number after the grade name (±40 % of the current price).
-    Skips a match when another grade's name stands between the label and the number
-    (Dec 2026: «Super and diesel remain unchanged at 2.05» once gave Qatar 95 the diesel price)."""
+    """The number that follows the grade name: first a value within ±40 % of the current price; if there is
+    none, a value inside the country's plausible range (a move over 40 %, as Oman diesel 0.258 → 0.444 in
+    Dec 2026; decide() then asks for the stricter proof of a big move).
+    Never a price: a number after another grade's name (Dec 2026: «Super and diesel remain unchanged at 2.05»
+    once gave Qatar 95 the diesel price), an octane («Jayyid (91)», «Ultra (98-octane)»: the next number is
+    read instead), a percentage, and the number after a grade whose price was written before its name."""
     if cur is None and rng is None:
         return None
-    lo, hi = (cur * 0.6, cur * 1.4) if cur is not None else rng
-    for m in re.finditer(r"(?:" + label + r")([^0-9]{0,80}?)(\d{1,4}(?:\.\d{1,3})?)\s*(fils|baisa|baiza|bz|ريال|riyal|qr|sar|dhs|aed|kd|bd|omr)?",
-                         text, flags=re.I):
-        if re.search(OTHER_GRADE, m.group(1), flags=re.I):
+    found = []
+    for m in re.finditer(r"(?:" + label + r")", text, flags=re.I):
+        if _PRICE_FIRST.search(text[max(0, m.start() - 24):m.start()]):
             continue
-        v = float(m.group(2))
-        unit = (m.group(3) or "").lower()
-        if milli and (unit in ("fils", "baisa", "baiza", "bz") or v >= 20):
+        pos, n = m.end(), None
+        for _ in range(4):
+            n = _NUM.search(text, pos, m.end() + 100)
+            if n is None or n.start() - m.end() > 80:
+                n = None
+                break
+            comma = _DEC_COMMA.match(text, n.end(1))
+            # not a price, read the next number: an octane, a decimal comma, and an amount in fils/halalas where
+            # prices are written in whole currency («rises by 4 fils to Dh4.28»)
+            if not (_octane(text, n) or comma
+                    or (not milli and (n.group(2) or "").lower() in _SUB_UNITS)):
+                break
+            pos, n = (comma.end() if comma else n.end(1)), None
+        if n is None:
+            continue
+        if re.search(OTHER_GRADE, text[m.end():n.start()], flags=re.I):
+            continue
+        if _PERCENT.match(text, n.end(1)):
+            continue
+        v = float(n.group(1))
+        unit = (n.group(2) or "").lower()
+        if milli and (unit in _SUB_UNITS or v >= 20):
             v = v / 1000.0
-        v = round(v, 3)
-        if not (lo <= v <= hi):
-            continue
-        return v
+        found.append(round(v, 3))
+    windows = ([(cur * 0.6, cur * 1.4)] if cur is not None else []) + ([tuple(rng)] if rng is not None else [])
+    for lo, hi in windows:
+        for v in found:
+            if lo <= v <= hi:
+                return v
     return None
 
 
@@ -377,48 +491,80 @@ def extract(cfg, text, current, labels=None):
     return out
 
 
+def primary_heading(text):
+    """«Prices for the month of December 2026» / «أسعار المنتجات لشهر ديسمبر 2026» in normalised text →
+    (date(2026, 12, 1), index right after the heading), or (None, 0)."""
+    m = re.search(r"month of\s+(" + "|".join(EN_MONTHS) + r")\s+(\d{4})", text, flags=re.I)
+    if m:
+        return datetime.date(int(m.group(2)), [x.lower() for x in EN_MONTHS].index(m.group(1).lower()) + 1, 1), m.end()
+    m = re.search(r"لشهر\s+(" + "|".join(AR_MONTHS) + r")\s+(\d{4})", text)
+    if m:
+        return datetime.date(int(m.group(2)), AR_MONTHS.index(m.group(1)) + 1, 1), m.end()
+    return None, 0
+
+
 def primary_page_month(text):
-    """«Prices for the month of December 2026» / «أسعار المنتجات لشهر ديسمبر 2026» → date(2026, 12, 1)."""
-    t = normalise(text)
-    m = re.search(r"month of\s+(" + "|".join(EN_MONTHS) + r")\s+(\d{4})", t, flags=re.I)
-    if m:
-        return datetime.date(int(m.group(2)), [x.lower() for x in EN_MONTHS].index(m.group(1).lower()) + 1, 1)
-    m = re.search(r"لشهر\s+(" + "|".join(AR_MONTHS) + r")\s+(\d{4})", t)
-    if m:
-        return datetime.date(int(m.group(2)), AR_MONTHS.index(m.group(1)) + 1, 1)
-    return None
+    """The month the price-setter's page states, as the first day of that month (None if it states none)."""
+    return primary_heading(normalise(text))[0]
 
 
-def extract_extras(cfg, text, extras_cur):
-    """Extra products on the price-setter's page (SA kerosene): {key: value} for those found and plausible."""
-    out = {}
-    t = normalise(text)
-    for key, (en, ar, rng) in (cfg.get("extras") or {}).items():
-        cur = (extras_cur or {}).get(key)
-        for label in (en, ar):
-            v = read_number(t, label, cfg["milli"], cur, rng)
-            if v is not None and rng[0] <= v <= rng[1]:
-                out[key] = v
-                break
+_TNUM = r"(?<![\d.])(\d{1,3}(?:\.\d{1,3})?)(?![\d.])"
+
+
+def table_layout(seg, labels):
+    """How the price table under the month heading is written: True = the value stands before its name
+    («2.18 Gasoline 91», aramco.com since at least Nov 2026), False = after it («Gasoline 91 2.18»),
+    None = none of these names is in the table. Decided by what comes first under the heading."""
+    names = [m.start() for m in (re.search(l, seg, flags=re.I) for l in labels if l) if m]
+    num = re.search(_TNUM, seg)
+    if not names or not num:
+        return None
+    return num.start() < min(names)
+
+
+def table_prices(seg, labels, value_first):
+    """One number per name, read in the table's own layout (the number must touch the name)."""
+    out = []
+    for l in labels:
+        m = None
+        if l:
+            pat = (_TNUM + r"\s{0,3}(?:" + l + r")(?!\d)") if value_first else (r"(?:" + l + r")\s{0,3}[:\-–]?\s{0,3}" + _TNUM)
+            m = re.search(pat, seg, flags=re.I)
+        out.append(float(m.group(1)) if m else None)
     return out
 
 
 def primary_readings(cfg, target, current, pages=None, extras_cur=None):
-    """Read the price-setter's own page. Returns [(prices, publisher, url, extras)] only when the page states the awaited month."""
+    """Read the price-setter's own page. Returns [(prices, publisher, url, extras)] only when the page states
+    the awaited month and its table gives every grade the file carries, inside the plausible range and in
+    octane order (a table read in the wrong layout breaks that order, so it can never be published)."""
     out = []
     for url in cfg.get("primary_pages", []):
-        text = clean(pages.get(url, "") if pages is not None else fetch(url))
+        text = normalise(clean(pages.get(url, "") if pages is not None else fetch(url)))
         if not text:
             continue
-        if primary_page_month(text) != target:
-            print("primary page month", primary_page_month(text), "≠", target, url)
+        month, end = primary_heading(text)
+        if month != target:
+            print("primary page month", month, "≠", target, url)
             continue
-        for labels in (cfg.get("primary_labels"), cfg.get("primary_labels_ar")):
-            if labels:
-                p = extract(cfg, text, current, labels)
-                if p:
-                    out.append((p, publisher(url) or url, url, extract_extras(cfg, text, extras_cur)))
-                    break
+        seg = text[end:end + 500]
+        for lang, labels in enumerate((cfg.get("primary_labels"), cfg.get("primary_labels_ar"))):
+            if not labels:
+                continue
+            value_first = table_layout(seg, labels)
+            if value_first is None:
+                continue
+            p = table_prices(seg, labels, value_first)
+            if all(v is None for v in p) or any(v is None and c is not None for v, c in zip(p, current)) or hard_guard(cfg["code"], p):
+                print("primary page table not readable", p, url)
+                continue
+            extras = {}
+            for key, spec in (cfg.get("extras") or {}).items():
+                v = table_prices(seg, [spec[lang]], value_first)[0]
+                if v is not None and spec[2][0] <= v <= spec[2][1]:
+                    extras[key] = v
+            out.append((p, publisher(url) or url, url, extras))
+            break
     return out
 
 
@@ -432,7 +578,7 @@ FUEL_WORDS = ("وقود", "البنزين", "الجازولين", "الديزل"
 
 
 def telegram_posts(page, max_age_h=72, now_utc=None):
-    """Public Telegram channel preview (t.me/s/...) → [(utc datetime, text, post url)], newest last."""
+    """Public Telegram channel preview (t.me/s/...) → [(utc datetime, text, post url, links in the text)], newest last."""
     now_utc = now_utc or utcnow()
     out = []
     for block in re.split(r'class="tgme_widget_message_wrap', page)[1:]:
@@ -444,8 +590,23 @@ def telegram_posts(page, max_age_h=72, now_utc=None):
         at = parse_iso(tm.group(1))
         if at is None or (now_utc - at) > datetime.timedelta(hours=max_age_h) or at > now_utc + datetime.timedelta(minutes=5):
             continue
-        out.append((at, clean(body.group(1).replace("<br/>", " ").replace("<br>", " ")), link.group(1) if link else ""))
+        hrefs = [html.unescape(h) for h in re.findall(r'href="(https?://[^"]+)"', body.group(1))]
+        out.append((at, clean(body.group(1).replace("<br/>", " ").replace("<br>", " ")), link.group(1) if link else "", hrefs))
     return out
+
+
+def rss_date(pub):
+    """RSS pubDate («Tue, 01 Dec 2026 12:08:00 GMT», «… +0400», «… Z») → naive UTC datetime, or None."""
+    pub = (pub or "").strip()
+    try:
+        when = datetime.datetime.strptime(pub[:25].strip(), "%a, %d %b %Y %H:%M:%S")
+    except ValueError:
+        return None
+    off = re.search(r"([+-])(\d{2}):?(\d{2})\s*$", pub)
+    if off:
+        sign = 1 if off.group(1) == "+" else -1
+        when -= sign * datetime.timedelta(hours=int(off.group(2)), minutes=int(off.group(3)))
+    return when
 
 
 def rss_items(xml, max_age_h=72, now_utc=None):
@@ -456,38 +617,44 @@ def rss_items(xml, max_age_h=72, now_utc=None):
         def tag(name):
             m = re.search(rf"<{name}[^>]*>(.*?)</{name}>", it, re.S)
             return html.unescape(re.sub(r"<!\[CDATA\[|\]\]>", "", m.group(1))).strip() if m else ""
-        pub = tag("pubDate")
-        try:
-            when = datetime.datetime.strptime(pub[:25].strip(), "%a, %d %b %Y %H:%M:%S")
-            off = re.search(r"([+-])(\d{2})(\d{2})\s*$", pub)
-            if off:
-                sign = 1 if off.group(1) == "+" else -1
-                when -= sign * datetime.timedelta(hours=int(off.group(2)), minutes=int(off.group(3)))
-            if (now_utc - when) > datetime.timedelta(hours=max_age_h):
-                continue
-        except ValueError:
-            pass
+        when = rss_date(tag("pubDate"))
+        if when is not None and (now_utc - when) > datetime.timedelta(hours=max_age_h):
+            continue
         out.append((clean(tag("title")).translate(BIDI), tag("link"), clean(tag("description"))))
     return out
+
+
+def official_items(src, now_utc=None):
+    """Fuel posts of one official channel → [(text, link)]. Telegram: the post + the agency's own story it
+    links to (WAM posts «headline + wam.ae/a/…»; the prices are in the story). RSS: title + summary + story."""
+    page = fetch(src["url"])
+    items = []
+    if not page:
+        return items
+    if src["kind"] == "telegram":
+        for _, text, link, hrefs in telegram_posts(page, now_utc=now_utc):
+            if any(w in text.lower() for w in FUEL_WORDS):
+                own = [h for h in hrefs if publisher(h) == src["pub"]][:2]
+                items.append((text, link or src["url"], own))
+    else:
+        for title, link, desc in rss_items(page, now_utc=now_utc):
+            if any(w in (title + " " + desc).lower() for w in FUEL_WORDS):
+                items.append((title + " " + desc, link or src["url"], [link] if link else []))
+    return items
 
 
 def official_readings(cfg, target, current, now_utc=None):
     """The price-setter or its official news agency on a machine-readable channel (every tick).
     Returns [(prices, publisher, url)] for posts that name the awaited month and carry all grades."""
-    out = []
+    out, seen = [], set()
     for src in cfg.get("official", []):
-        page = fetch(src["url"])
-        if not page:
-            continue
-        if src["kind"] == "telegram":
-            items = [(text, link or src["url"]) for _, text, link in telegram_posts(page, now_utc=now_utc)]
-        else:
-            items = []
-            for title, link, desc in rss_items(page, now_utc=now_utc):
-                if any(w in (title + " " + desc).lower() for w in FUEL_WORDS):
-                    items.append((title + " " + desc + " " + clean(fetch(link) if link else ""), link or src["url"]))
-        for text, link in items:
-            if not (any(w in text.lower() for w in FUEL_WORDS) and mentions_target(text, target)):
+        for text, link, follow in official_items(src, now_utc):
+            if link in seen:      # the same post from the search page and the latest-posts page
+                continue
+            seen.add(link)
+            for h in follow:
+                text += " " + clean(fetch_cached(h))
+            if not mentions_target(text, target):
                 continue
             for labels in (cfg.get("labels_ar"), cfg["labels"]):
                 if not labels:
@@ -504,7 +671,7 @@ TRUSTED = ("wam.ae", "emaratalyoum.com", "khaleejtimes.com", "gulfnews.com", "th
            "arabnews.com", "saudigazette.com.sa", "spa.gov.sa", "aramco.com", "aleqt.com", "alarabiya.net", "okaz.com.sa",
            "thepeninsulaqatar.com", "gulf-times.com", "qatar-tribune.com", "qna.org.qa", "qatarenergy.qa", "alsharq.com",
            "timesofoman.com", "omanobserver.om", "muscatdaily.com", "omannews.gov.om", "atheer.om",
-           "kuwaittimes.com", "arabtimesonline.com", "kuna.net.kw", "alqabas.com", "aljarida.com",
+           "kuwaittimes.com", "arabtimesonline.com", "timeskuwait.com", "kuna.net.kw", "alqabas.com", "aljarida.com",
            "gdnonline.com", "newsofbahrain.com", "bna.bh", "alayam.com", "reuters.com", "bloomberg.com",
            "uaebarq.ae", "cnbcarabia.com")
 
@@ -522,22 +689,68 @@ def trusted(url):
     return publisher(url) is not None
 
 
-def title_matches(cfg, title, en_name, target):
+# A story that guesses the next prices («Will petrol rates drop in January?») lists the CURRENT prices: never a source.
+PREVIEW = re.compile(r"\?|؟|expected|likely|forecast|predict|ahead of|set to announce|to be announced|هل |توقع|مرتقب", re.I)
+_YEAR = r"(?<!\d)((?:19|20|21)\d{2})(?!\d)"
+ITEM = {}   # story link → {"when": utc datetime or None, "loose": the title names no month}
+
+
+def period_months(cfg, target):
+    """Month numbers of the awaited period (3 for a quarter)."""
+    return [add_months(target, i).month for i in range(3 if cfg["days"] == "quarterly" else 1)]
+
+
+def title_year_ok(cfg, title, target):
+    """A title that carries a year carries the right one: «January 2026» is never the awaited January 2027
+    (a year-old story found again by a search engine); any other year in it («31 Dec 2026») is the awaited
+    one or the year of the month before."""
+    t = title.translate(AR_DIGITS)
+    years = {int(y) for y in re.findall(_YEAR, t)}
+    if years and not (years & {target.year, add_months(target, -1).year}):
+        return False
+    for m in period_months(cfg, target):
+        for name in (EN_MONTHS[m - 1], AR_MONTHS[m - 1]):
+            if any(int(y) != target.year for y in re.findall(re.escape(name) + r"\s*,?\s*" + _YEAR, t, flags=re.I)):
+                return False
+    return True
+
+
+def url_year_stale(url, now_utc):
+    """A dated address of another year (…/2025-12/31/…, date=30/11/2025) = an old story, whatever the search
+    engine says about its date."""
+    years = {int(y) for y in re.findall(_YEAR, urllib.parse.unquote(url or ""))}
+    near = {(now_utc + datetime.timedelta(days=d)).year for d in (-40, 0, 40)}
+    return bool(years) and not (years & near)
+
+
+def title_matches(cfg, title, en_name, target, fresh=False):
+    """A news title about this country's fuel prices for the awaited period. `fresh` (the search engine dates
+    the story in the last days) also accepts a title that names no month at all («Bahrain announces new fuel
+    prices»); the story text must then name the awaited month and year (check_country)."""
     tl = title.lower()
     if not any(w in tl for w in ("fuel", "petrol", "gasoline", "diesel")):
         return False
     if not any(w in tl for w in cfg["words"]):
         return False
-    if en_name.lower() in tl:
+    if PREVIEW.search(title) or not title_year_ok(cfg, title, target):
+        return False
+    named = [m for m in range(1, 13) if re.search(r"\b" + EN_MONTHS[m - 1].lower() + r"\b", tl) or AR_MONTHS[m - 1] in title]
+    if any(m in period_months(cfg, target) for m in named):
         return True
-    return cfg["days"] == "quarterly" and EN_QUARTERS[(target.month - 1) // 3] in tl and str(target.year) in tl
+    if cfg["days"] == "quarterly" and EN_QUARTERS[(target.month - 1) // 3] in tl and str(target.year) in tl:
+        return True
+    return fresh and not named
 
 
-def news(cfg, en_name, target):
-    queries = [f"{cfg['name']} fuel prices {en_name} {target.year}"]
+def news(cfg, en_name, target, now_utc=None):
+    """Search engines (Bing/Google news RSS) → [(title, link, publisher)] from trusted publishers only.
+    Never a source: a story older than NEWS_MAX_AGE_D days (Bing has no date filter: on 16 Dec 2026 it still
+    returned the 29 Dec 2025 Kuwait story), a dated address of another year, a preview."""
+    now_utc = now_utc or utcnow()
+    queries = [f"{cfg['name']} fuel prices {en_name} {target.year}", f"{cfg['name']} fuel prices {en_name}"]
     if cfg["days"] == "quarterly":
         queries.append(f"{cfg['name']} fuel prices {EN_QUARTERS[(target.month - 1) // 3]} {target.year}")
-    found = []
+    found, seen = [], set()
     for query in queries:
         rss = fetch("https://www.bing.com/news/search?format=rss&q=" + urllib.parse.quote(query))
         rss += fetch("https://news.google.com/rss/search?hl=en-AE&gl=AE&ceid=AE:en&q=" + urllib.parse.quote(query + " when:3d"))
@@ -548,36 +761,68 @@ def news(cfg, en_name, target):
             if "url" in qs:
                 link = qs["url"][0]
             src = (re.search(r'<source[^>]*url="([^"]+)"', it) or [None, ""])[1]
-            if not (trusted(link) or trusted(src)):
+            if link in seen or not (trusted(link) or trusted(src)):
                 continue
-            if title_matches(cfg, title, en_name, target):
+            when = rss_date((re.search(r"<pubDate>(.*?)</pubDate>", it, re.S) or [None, ""])[1])
+            if when is None:      # an undated result cannot be told from last year's story: never a source
+                continue
+            if (now_utc - when) > datetime.timedelta(days=NEWS_MAX_AGE_D):
+                continue
+            if url_year_stale(link, now_utc):
+                continue
+            if title_matches(cfg, title, en_name, target, fresh=when is not None):
+                seen.add(link)
                 found.append((title, link, publisher(link) or publisher(src)))
+                ITEM[link] = {"when": when, "loose": not title_matches(cfg, title, en_name, target)}
     return found
 
 
-def feed_items(cfg, ar_name, en_name, now_utc=None):
-    """Followed feeds (one publisher per site, AR + EN copies = one), last 3 days only."""
+def feed_items(cfg, ar_name, en_name, now_utc=None, target=None):
+    """Followed feeds (one publisher per site, AR + EN copies = one), last 3 days only, previews left out.
+    With `target`, a dated title about this country's fuel prices that names no month («Kuwait raises price of
+    Ultra Gasoline by 50 fils for three months») is kept as «loose»: its text must name the month and the year."""
     found = []
     limit = (now_utc or utcnow()) - datetime.timedelta(days=3)
     for url in cfg.get("feeds", []):
         for it in re.findall(r"<item>(.*?)</item>", fetch(url), flags=re.S):
             title = html.unescape(re.sub(r"<!\[CDATA\[|\]\]>|<.*?>", "", (re.search(r"<title>(.*?)</title>", it, re.S) or [None, ""])[1])).translate(BIDI)
-            link = html.unescape((re.search(r"<link>(.*?)</link>", it, re.S) or [None, ""])[1]).strip()
-            pub = (re.search(r"<pubDate>(.*?)</pubDate>", it, re.S) or [None, ""])[1].strip()
-            try:
-                if datetime.datetime.strptime(pub[:25], "%a, %d %b %Y %H:%M:%S") < limit:
-                    continue
-            except ValueError:
-                pass
+            link = html.unescape(re.sub(r"<!\[CDATA\[|\]\]>", "", (re.search(r"<link>(.*?)</link>", it, re.S) or [None, ""])[1])).strip()
+            when = rss_date((re.search(r"<pubDate>(.*?)</pubDate>", it, re.S) or [None, ""])[1])
+            if when is not None and when < limit:
+                continue
             tl = title.lower()
-            if any(w in tl for w in ("وقود", "الوقود", "البنزين", "الجازولين", "fuel", "petrol", "gasoline")) and (ar_name in title or en_name.lower() in tl):
+            if PREVIEW.search(title):
+                continue
+            named = ar_name in title or en_name.lower() in tl
+            loose = (not named and target is not None and when is not None
+                     and title_matches(cfg, title, en_name, target, fresh=True))
+            if loose or (named and any(w in tl for w in ("وقود", "الوقود", "البنزين", "الجازولين", "fuel", "petrol", "gasoline"))):
                 found.append((title, link, publisher(link) or publisher(url) or (urllib.parse.urlparse(url).hostname or "feed").lower()))
+                ITEM[link] = {"when": when, "loose": loose}
     return found
+
+
+def announced_since(cfg, target):
+    """First local day an announcement of the awaited period can be dated: the day before a month starts
+    (AE/QA/OM last day, BH the 1st), five days before a quarter (KW)."""
+    return target - datetime.timedelta(days=5 if cfg["days"] == "quarterly" else 1)
+
+
+def unchanged_ok(cfg, link, target):
+    """May a NEWS story whose numbers all equal the file's be counted? Only where no official channel can be
+    read (OM, BH, KW), and only when the story is dated on or after the announcement day: a preview or last
+    month's story repeats the current prices, and two of them would «confirm» a month nobody announced."""
+    if cfg.get("official_works"):
+        return False
+    when = (ITEM.get(link) or {}).get("when")
+    return when is not None and (when + datetime.timedelta(hours=cfg["tz"])).date() >= announced_since(cfg, target)
 
 
 # ===================================================================== safety guard
 MAX_JUMP = 0.15
 MIN_SOURCES = 2
+SETTER_BOTH_PAGES_OK = True   # big move: the price-setter's EN + AR tables agreeing = official + 1 (see decide())
+BOTH_MAX_JUMP = 0.35           # … up to a 35 % move; above that even the price-setter's two pages wait for a publisher
 PLAUSIBLE = {   # [98, 95, 91, diesel] in local currency per litre; None = grade not published
     "AE": [(1.5, 6.0), (1.4, 6.0), (1.3, 6.0), (1.5, 6.5)],
     "SA": [(2.0, 6.0), (1.5, 4.0), (1.4, 4.0), (0.5, 3.5)],
@@ -628,14 +873,20 @@ def compatible(a, b):
     return len(common) >= 2 and all(abs(x - y) < 0.0005 for x, y in common)
 
 
-def decide(code, readings, current):
-    """readings: {tuple(prices): {"pubs": set, "link": str, "primary": bool}} → (prices|None, link|None, problems).
+def decide(code, readings, current, unverified=()):
+    """readings: {tuple(prices): {"pubs": set, "link": str, "primary": bool, "both": bool}} → (prices|None, link|None, problems).
 
     Rule (owner, 12 Dec 2026): publish when the official source states it, OR 2 independent publishers agree.
     A grade moving more than 15 % needs the official source + 1 more publisher, or 3 publishers.
     Readings that agree on their common grades support each other (a news story without 98 supports the
     price-setter's full list). Every grade of the published list needs that support on its own; a grade the
-    file does not carry yet and nobody confirms is left out, a grade the file carries blocks publishing."""
+    file does not carry yet and nobody confirms is left out, a grade the file carries blocks publishing.
+
+    16 Dec 2026: (a) "both" = the price-setter's own table read with the same numbers on its English AND its
+    Arabic page (aramco.com): that counts as the official source + 1 for a big move, because nobody else
+    reports the monthly Saudi list (98 moved 5.09 → 3.89 in Dec 2026 and would have waited for days).
+    (b) `unverified` = grades whose number in the file is itself flagged unconfirmed (Kuwait 98): a move
+    measured against an unconfirmed number says nothing, so the normal rule (official, or 2 publishers) applies."""
     problems, ok = [], []
     items = [(list(p), r) for p, r in readings.items()]
     for p, r in items:
@@ -650,13 +901,18 @@ def decide(code, readings, current):
                 continue
             pubs = set().union(*[s["pubs"] for q, s in support if q[i] is not None and abs(q[i] - v) < 0.0005])
             official = any(s.get("primary") for q, s in support if q[i] is not None and abs(q[i] - v) < 0.0005)
-            big = bool(current[i]) and abs(v / current[i] - 1) > MAX_JUMP
-            enough = ((official and len(pubs) >= 2) or len(pubs) >= 3) if big else (official or len(pubs) >= MIN_SOURCES)
+            both = (SETTER_BOTH_PAGES_OK and bool(current[i]) and abs(v / current[i] - 1) <= BOTH_MAX_JUMP
+                    and any(s.get("both") for q, s in support if q[i] is not None and abs(q[i] - v) < 0.0005))
+            big = bool(current[i]) and abs(v / current[i] - 1) > MAX_JUMP and KEYS[i] not in unverified
+            enough = ((official and (len(pubs) >= 2 or both)) or len(pubs) >= 3) if big else (official or len(pubs) >= MIN_SOURCES)
             if not enough:
                 if current[i] is None:
                     out[i] = None          # new grade, not confirmed: leave it out
                 else:
                     waiting.append(KEYS[i] + (" (move over 15 %: needs the official source + 1, or 3 publishers)" if big else ""))
+        # a list that is silent about a grade the file carries (a news story without Saudi 98) is never published
+        # on its own: new_file() would drop that grade from the app. It still supports a complete list.
+        waiting += [KEYS[i] + " (not in this list)" for i, v in enumerate(p) if v is None and current[i] is not None]
         all_pubs = set().union(*[s["pubs"] for _, s in support])
         if waiting or all(v is None for v in out):
             problems.append(f"{p} from {sorted(all_pubs)}: waiting for confirmation of {', '.join(waiting) or 'all grades'}")
@@ -737,10 +993,13 @@ def new_file(code, cfg, data, prices, current, target, link, now_utc, extras=Non
             out[k] = v
             if old is not None:
                 out["prev_" + k] = old
-    for k, v in (extras or {}).items():   # SA kerosene: only from the new list, never carried over
+    for k, v in (extras or {}).items():   # SA kerosene: from the new list
         out[k] = v
         if data.get(k) is not None:
             out["prev_" + k] = data[k]
+    for k in (cfg.get("extras") or {}):   # never dropped: check_country() does not publish a list without it; if
+        if k not in out and data.get(k) is not None:   # one arrives here anyway, the last confirmed value stays
+            out[k] = data[k]
     drop = set(KEYS) | set(cfg.get("extras") or {}) | {"valid_until", "period_label_ar", "period_label_en", "verified", "checked", "checked_at", "source", "month", "period", "effective_from",
                         "announced_at", "unverified", "unverified_grades", "next_window", "quarter", "cadence", "last_confirmed"}
     for k, v in data.items():   # keep extra fields (e.g. OM diesel_card, AE poll_closed)
@@ -928,11 +1187,19 @@ def commit_push(files, msg):
         return git("rev-parse", "HEAD").stdout.strip() or "same"
     git("commit", "-m", msg)
     for attempt in range(4):
-        git("pull", "--rebase", "-q")
+        if git("pull", "--rebase", "-q").returncode != 0:
+            git("rebase", "--abort")           # never leave a half-done rebase behind
         if git("push", "-q").returncode == 0:
             return git("rev-parse", "HEAD").stdout.strip() or "pushed"
         time.sleep(5 + 10 * attempt)
-    print("push failed after retries")
+    print("push failed after retries; back to the remote state, the next tick reads the sources again")
+    # Without this the new file would stay in the runner only: the next tick would see «already January»,
+    # stop watching, and neither the commit nor the push to phones would ever happen in this run.
+    git("rebase", "--abort")
+    if git("fetch", "-q", "origin").returncode == 0:
+        git("reset", "-q", "--hard", "@{upstream}")
+    else:   # no network at all: drop our own commit, or a later «checked_at» commit would carry the new prices
+        git("reset", "-q", "--hard", "HEAD~1")   # to the app without the notification to phones
     return ""
 
 
@@ -951,10 +1218,28 @@ def wait_cdn(file, period, limit_s=CDN_WAIT_S):
     return False
 
 
+def alert(title, body):
+    """One GitHub issue for the owner (deduplicated by title, open or closed). Never raises."""
+    try:
+        lst = gh("issue", "list", "--state", "all", "--search", title, "--json", "title")
+        if title not in (lst.stdout or ""):
+            gh("issue", "create", "--title", title, "--body", body)
+    except Exception as e:
+        print("alert failed", type(e).__name__, e)
+
+
 def notify(changed, sha):
+    """Push to phones, one country after the other. A failure (FCM down, key problem) never stops the bot and
+    never hides: the prices are already published, and the owner gets one issue."""
     for code, cfg, label, prices, current, out in changed:
-        wait_cdn(cfg["file"], out["period"])
-        send_messages(push_messages(code, cfg, out, current, sha))
+        try:
+            wait_cdn(cfg["file"], out["period"])
+            send_messages(push_messages(code, cfg, out, current, sha))
+        except Exception as e:
+            print(code, "push to phones failed", type(e).__name__, e)
+            alert(f"تنبيه: لم يُرسل إشعار أسعار الوقود في {cfg['ar']} ({label})",
+                  f"نُشرت أسعار {label} في الملف `{cfg['file']}` (الإيداع {sha})، لكن إرسال الإشعار إلى الهواتف فشل: "
+                  f"{type(e).__name__}.\n\nالأسعار ظاهرة في التطبيق. لإعادة الإرسال يدويًا راجع صفحة Actions.")
 
 
 # ===================================================================== simulation (dry run of a month change)
@@ -979,6 +1264,7 @@ def sim_fetch(url):
 # ===================================================================== one tick
 LAST_NEWS = {}     # code → utc time of the last search-engine query (throttle)
 TRIGGERS = {}      # code → utc time an unconfirmed reading or news item was first seen (1-min pace)
+SEEN = {}          # code → readings and story links already seen in this run
 
 
 def late_for(code, cfg, now, found):
@@ -988,10 +1274,13 @@ def late_for(code, cfg, now, found):
         return (4 <= d <= 15 and bool(found)) or 13 <= d <= 15   # others report the new list, we cannot confirm
     if cfg["days"] == "monthly_mid":
         return 13 <= d <= 15
-    if code == "BH":
-        return 3 <= d <= 5
-    if cfg["days"] == "monthly_end":
-        return (d == 1 and h >= 6) or 2 <= d <= 5
+    last = last_day(now.date()).day
+    if code == "BH":                      # announced on the 1st (15:08 on 1 Dec 2026), in force on the 2nd
+        return (d == 2 and h >= 12) or 3 <= d <= 5
+    if cfg["days"] == "monthly_end":      # announced on the last day (AE by 12:07, QA in the morning): tell the
+        return (d == last and h >= 20) or 1 <= d <= 5   # owner that evening, 4 h before the prices take effect
+    if cfg["days"] == "quarterly":        # KW: decided about 3 days before the quarter
+        return (now.month in (3, 6, 9, 12) and d == last and h >= 20) or (now.month in (1, 4, 7, 10) and d <= 5)
     return 2 <= d <= 5
 
 
@@ -1017,32 +1306,46 @@ def check_country(code, cfg, now_utc, dry):
             r["primary"] = r["primary"] or primary
 
         extras_cur = {k: data.get(k) for k in (cfg.get("extras") or {})}
-        for p, pub, link, ex in primary_readings(cfg, target, current, extras_cur=extras_cur):
+        own = primary_readings(cfg, target, current, extras_cur=extras_cur)
+        for p, pub, link, ex in own:
             add(p, pub, link, pub in PRIMARY)
             extras = extras or ex
+        for key, r in readings.items():      # the same table on two pages of the price-setter (EN + AR)
+            r["both"] = len({link for p, pub, link, ex in own if tuple(p) == key and pub in PRIMARY}) >= 2
         for p, pub, link in official_readings(cfg, target, current, now_utc):
             add(p, pub, link, True)
-        direct = feed_items(cfg, ar_name, en_name, now_utc)
+        direct = feed_items(cfg, ar_name, en_name, now_utc, target)
         searched = []
         if SIM is not None or (now_utc - LAST_NEWS.get(code, datetime.datetime.min)).total_seconds() >= NEWS_EVERY_S:
             LAST_NEWS[code] = now_utc
-            searched = news(cfg, en_name, target)
+            searched = news(cfg, en_name, target, now_utc)
         found = direct + searched
         print(code, label, "news:", [f[2] for f in found[:8]])
         for title, link, pub in found[:12]:
-            text = clean(title + " " + fetch(link))
+            text = clean(title + " " + fetch_cached(link))
+            # the story must name the awaited month; one whose title names no month must name the year too
+            if not any(mentions_target(text, add_months(target, i)) for i in range(len(period_months(cfg, target)))):
+                continue
+            if (ITEM.get(link) or {}).get("loose") and str(target.year) not in normalise(text):
+                continue
             for labels in (cfg["labels"], cfg.get("labels_ar")):
                 if not labels:
                     continue
                 p = extract(cfg, text, current, labels)
-                # a followed feed must show at least one change (else it is last month's story)
-                if p and (title, link, pub) in direct and unchanged(p, current):
+                # numbers identical to the file's: from the official publisher, or (where there is no official
+                # channel) from a story dated on the announcement day; else it is a preview / last month's story
+                if p and unchanged(p, current) and pub not in PRIMARY and not unchanged_ok(cfg, link, target):
+                    print(code, "unchanged list from", pub, "not counted (no dated announcement)")
                     p = None
                 if p:
                     add(p, pub or link, link, pub in PRIMARY)
                     break
         print(code, "readings:", {k: sorted(v["pubs"]) for k, v in readings.items()})
-        prices, link, problems = decide(code, readings, current)
+        prices, link, problems = decide(code, readings, current, unverified=tuple(data.get("unverified_grades") or ()))
+        lost = [k for k in (cfg.get("extras") or {}) if data.get(k) is not None and k not in extras]
+        if prices and lost:   # the file carries kerosene, this list does not: wait for the price-setter's own table
+            problems.append(f"{prices}: waiting for {', '.join(lost)} from the price-setter's table")
+            prices = None
         if prices:
             TRIGGERS.pop(code, None)
             out = new_file(code, cfg, data, prices, current, target, link, now_utc, extras=extras)
@@ -1050,12 +1353,21 @@ def check_country(code, cfg, now_utc, dry):
             if not dry:
                 save(cfg["file"], out)
             return True, (code, cfg, label, prices, current, out), (period_str(target), prices, out.get("effective_from"))
-        if (readings or found) and code not in TRIGGERS:
-            TRIGGERS[code] = now_utc   # early trigger: poll the official channels every minute for a while
+        # early trigger: poll the official channels every minute for a while. Armed by something NEW only (a
+        # story that sits in a feed for days must not keep the 1-min pace, nor block it on the real day).
+        sig = set(readings) | {f[1] for f in found}
+        new = sig - SEEN.setdefault(code, set())
+        SEEN[code] |= sig
+        if new and (code not in TRIGGERS or (now_utc - TRIGGERS[code]).total_seconds() >= TRIGGER_FOR_S):
+            TRIGGERS[code] = now_utc
             print(code, "early trigger: polling official channels every", TRIGGER_EVERY_S, "s")
         # doubt = a rejected or conflicting reading, or the window is ending and nothing was confirmed.
         # (one source waiting for a second is normal for a few minutes after an announcement: no issue yet)
         doubt = any("rejected" in p or "disagree" in p for p in problems)
+        # the official source is read, yet the rule holds it (a move over 15 % without a second publisher):
+        # after 20 min this needs the owner, not more waiting
+        if any(r["primary"] for r in readings.values()) and (now_utc - TRIGGERS.get(code, now_utc)).total_seconds() >= HELD_ALERT_S:
+            doubt = True
         if (doubt or late_for(code, cfg, now, found)) and not dry:
             open_issue(code, cfg, label, problems, found)
         elif problems:
@@ -1103,6 +1415,10 @@ def tick(now_utc, dry):
     sha = commit_push(files, msg)
     if sha and changed:
         notify(changed, sha)
+    elif changed:   # the new prices are read and confirmed but could not be saved: the owner must know now
+        alert("تنبيه: تعذّر حفظ أسعار الوقود",
+              "قرأ الروبوت أسعاراً جديدة مؤكدة (" + "، ".join(c[1]["ar"] + " " + c[2] for c in changed) + ") لكن تعذّر حفظها في المستودع "
+              "(فشل git push بعد 4 محاولات). سيعيد المحاولة في الدورة القادمة. إن تكرر هذا التنبيه فأدخل الأسعار يدوياً من نموذج update-prices.")
     return changed
 
 
@@ -1143,6 +1459,9 @@ def simulate(path, out_dir=None):
     SIM = Sim(fixture)
     LAST_NEWS.clear()
     TRIGGERS.clear()
+    ITEM.clear()
+    PAGE_CACHE.clear()
+    SEEN.clear()
     fetch = sim_fetch
     def sim_issue(code, cfg, label, problems, found):   # same dedup as the real one: one issue per country + period
         if not any(i["country"] == code and i["label"] == label for i in SIM.issues):
@@ -1209,13 +1528,13 @@ def main(argv=None):
         tick(utcnow(), dry)
         act = any_active(utcnow())
         print("active windows:", act or "none")
-        if not args.loop or not act:
+        if not args.loop or not act or dry:   # a dry run is one tick: it never loops or chains
             break
         wait = pace(act, utcnow())
         if time.time() + wait > end:
             break
         time.sleep(wait)
-    chain = "yes" if args.loop and any_active(utcnow()) else "no"
+    chain = "yes" if args.loop and not dry and any_active(utcnow()) else "no"
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
             f.write(f"chain={chain}\n")

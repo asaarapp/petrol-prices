@@ -32,7 +32,8 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install tools
-        run: pip install requests google-auth
+        # a PyPI hiccup must not stop the watch: the bot reads its sources without `requests` too
+        run: pip install -q requests google-auth || (sleep 20 && pip install -q requests google-auth) || echo "::warning::pip install failed; the bot runs with the standard library (no push to phones)"
 
       - name: Tests
         run: python3 -m unittest -q scripts/test_auto_prices.py
@@ -40,7 +41,9 @@ jobs:
       - name: Watch windows and apply confirmed prices
         id: loop
         env:
-          FIREBASE_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          # only main publishes: a manual run from any other branch is a dry run (no commit, no push to phones, no issue)
+          FIREBASE_KEY: ${{ github.ref_name == 'main' && secrets.FIREBASE_SERVICE_ACCOUNT || '' }}
+          DRY_RUN: ${{ github.ref_name != 'main' && '1' || '' }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: python3 -u scripts/auto_prices.py --loop 330
