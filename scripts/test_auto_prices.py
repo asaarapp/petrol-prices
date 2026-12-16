@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Offline tests for auto_prices.py (no network). Run: python3 -m unittest -q scripts/test_auto_prices.py"""
-import datetime as dt, json, os, sys, tempfile, unittest
+import datetime as dt, json, os, subprocess, sys, tempfile, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import auto_prices as a  # noqa: E402
@@ -688,6 +688,107 @@ class NoOfficialChannel(unittest.TestCase):
         for pub in ("timeskuwait.com", "omanobserver.om", "newsofbahrain.com"):
             self.assertNotIn(pub, a.PRIMARY)
             self.assertIn(pub, a.TRUSTED)
+
+
+class CriticRound(unittest.TestCase):
+    """Review of 16 Dec 2026: every finding has its test."""
+
+    def test_a_list_silent_about_a_carried_grade_is_never_published(self):
+        cur = [3.89, 2.33, 2.18, 1.79]
+        r = {(None, 2.33, 2.18, 1.90): {"pubs": {"argaam.com", "arabnews.com"}, "link": "n", "primary": False}}
+        prices, link, problems = a.decide("SA", r, cur)
+        self.assertIsNone(prices)
+        self.assertIn("super98 (not in this list)", " ".join(problems))
+        # … but it still supports the price-setter's complete list, and a grade the file never had may be absent
+        full = (3.89, 2.33, 2.18, 1.90)
+        r[full] = {"pubs": {"aramco.com"}, "link": "o", "primary": True}
+        self.assertEqual(a.decide("SA", r, cur)[0], list(full))
+        qa = {(None, 2.15, 2.0, 2.05): {"pubs": {"qna.org.qa"}, "link": "q", "primary": True}}
+        self.assertEqual(a.decide("QA", qa, [None, 2.10, 2.05, 2.05])[0], [None, 2.15, 2.0, 2.05])
+
+    def test_an_extra_grade_is_never_dropped(self):
+        data = {"month": "ديسمبر 2026", "period": "2026-12", "super98": 3.89, "special95": 2.33, "eplus91": 2.18, "diesel": 1.79, "kerosene": 1.75}
+        new = [3.7, 2.33, 2.18, 1.79]
+        out = a.new_file("SA", C["SA"], data, new, SA_DEC, dt.date(2027, 1, 1), "x", D(2027, 1, 1, 9))
+        self.assertEqual(out["kerosene"], 1.75)
+        self.assertNotIn("prev_kerosene", out)
+        out = a.new_file("SA", C["SA"], data, new, SA_DEC, dt.date(2027, 1, 1), "x", D(2027, 1, 1, 9), extras={"kerosene": 1.8})
+        self.assertEqual((out["kerosene"], out["prev_kerosene"]), (1.8, 1.75))
+
+    def test_fils_and_halalas_are_not_whole_currency(self):
+        rng = a.PLAUSIBLE["AE"][3]
+        self.assertEqual(a.read_number("Diesel rises by 4 fils to Dh4.28", "diesel", False, 4.24, rng), 4.28)
+        self.assertEqual(a.read_number("ارتفع الديزل 4 فلس إلى 4.28 درهم", "ديزل", False, 4.24, rng), 4.28)
+        self.assertEqual(a.read_number("Diesel up 3 halalas to 1.82 riyals", "diesel", False, 1.79, a.PLAUSIBLE["SA"][3]), 1.82)
+        self.assertIsNone(a.read_number("Diesel rises by 4 fils", "diesel", False, 4.24, rng))
+        self.assertEqual(a.read_number("Diesel: 115 fils per litre", "diesel", True, 0.115, a.PLAUSIBLE["KW"][3]), 0.115)   # milli countries unchanged
+
+    def test_decimal_comma_is_never_cut(self):
+        rng = a.PLAUSIBLE["QA"][3]
+        self.assertIsNone(a.read_number("Diesel 2,05 riyals", "diesel", False, 2.05, rng))
+        self.assertIsNone(a.read_number("الديزل ٢٫٠٥ ريال".replace("٫", "،"), "ديزل", False, 2.05, rng))
+        self.assertEqual(a.read_number("Diesel 2,05 (QR 2.05 per litre)", "diesel", False, 2.05, rng), 2.05)
+        self.assertEqual(a.read_number("Super 98: Dh3.28, Special 95: Dh3.16", "super 98", False, 3.28, a.PLAUSIBLE["AE"][0]), 3.28)
+
+    def test_undated_search_result_is_never_a_source(self):
+        rss = ("<rss><channel><item><title>QatarEnergy announces fuel prices for January 2027</title>"
+               "<link>https://thepeninsulaqatar.com/article/x</link>{}</item></channel></rss>")
+        jan, now = dt.date(2027, 1, 1), D(2026, 12, 31, 8)
+        with FakeNet({"https://www.bing.com/news/search*": rss.format("")}):
+            self.assertEqual(a.news(C["QA"], "January", jan, now), [])
+        with FakeNet({"https://www.bing.com/news/search*": rss.format("<pubDate>not a date</pubDate>")}):
+            self.assertEqual(a.news(C["QA"], "January", jan, now), [])
+        with FakeNet({"https://www.bing.com/news/search*": rss.format("<pubDate>Thu, 31 Dec 2026 05:00:00 GMT</pubDate>")}):
+            self.assertEqual(len(a.news(C["QA"], "January", jan, now)), 1)
+
+    def test_both_pages_path_is_capped(self):
+        en = C["SA"]["primary_pages"][0]
+        for new98, ok in ((2.96, True), (2.60, True), (2.45, False)):          # −24 %, −33 %, −37 %
+            new = (new98, 2.33, 2.18, 1.79)
+            r = {new: {"pubs": {"aramco.com"}, "link": en, "primary": True, "both": True}}
+            self.assertEqual(a.decide("SA", r, SA_DEC)[0], list(new) if ok else None, new98)
+        r[new]["pubs"].add("argaam.com")                                       # above the cap: one more publisher
+        self.assertEqual(a.decide("SA", r, SA_DEC)[0], list(new))
+
+    def run_push(self, fetch_ok):
+        calls, real = [], (a.git, a.time.sleep)
+        def fake_git(*args):
+            calls.append(args)
+            rc = {"diff": 1, "pull": 1, "push": 1, "fetch": 0 if fetch_ok else 1}.get(args[0], 0)
+            return subprocess.CompletedProcess(args, rc, "abc123\n", "")
+        a.git, a.time.sleep = fake_git, lambda s: None
+        try:
+            return a.commit_push(["prices.json"], "Fuel prices: AE"), calls
+        finally:
+            a.git, a.time.sleep = real
+
+    def test_failed_push_never_leaves_the_new_prices_behind(self):
+        sha, calls = self.run_push(fetch_ok=True)
+        self.assertEqual(sha, "")
+        self.assertEqual(sum(c[0] == "push" for c in calls), 4)
+        self.assertEqual(calls[-1], ("reset", "-q", "--hard", "@{upstream}"))
+        sha, calls = self.run_push(fetch_ok=False)                             # no network at all
+        self.assertEqual(sha, "")
+        self.assertEqual(calls[-1], ("reset", "-q", "--hard", "HEAD~1"))
+
+    def test_owner_is_told_when_confirmed_prices_cannot_be_saved(self):
+        alerts, real = [], (a.check_country, a.commit_push, a.alert, a.notify, a.save, a.history_add)
+        out = {"period": "2027-01"}
+        a.check_country = lambda code, cfg, now, dry: ((True, (code, cfg, "يناير 2027", [1, 2, 3, 4], [1, 2, 3, 4], out), None)
+                                                       if code == "AE" else (False, None, None))
+        a.commit_push = lambda files, msg: ""
+        a.alert = lambda title, body: alerts.append((title, body))
+        a.notify = lambda changed, sha: alerts.append(("PUSHED", sha))
+        try:
+            a.tick(D(2026, 12, 31, 8), False)
+            self.assertEqual([t for t, b in alerts], ["تنبيه: تعذّر حفظ أسعار الوقود"])
+            self.assertIn("يناير 2027", alerts[0][1])
+            alerts.clear()
+            a.commit_push = lambda files, msg: "abc"
+            a.tick(D(2026, 12, 31, 8), False)
+            self.assertEqual(alerts, [("PUSHED", "abc")])
+        finally:
+            a.check_country, a.commit_push, a.alert, a.notify, a.save, a.history_add = real
 
 
 class RepoFiles(unittest.TestCase):

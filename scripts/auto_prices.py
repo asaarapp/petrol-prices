@@ -397,7 +397,9 @@ AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789.")
 BIDI = dict.fromkeys(map(ord, "‎‏‪‫‬‭‮⁦⁧⁨⁩"), None)
 OTHER_GRADE = (r"diesel|premium|super|special|e-?plus|ultra|mumtaz|jayyid|\bm\s?9[15]\b|gasoline\s*9|"
                r"ديزل|ممتاز|سوبر|خاص|خصوصي|بلس|جازولين\s*9|بنزين\s*9")
-_NUM = re.compile(r"(\d{1,4}(?:\.\d{1,3})?)(?:\s*(fils|baisa|baiza|bz|ريال|riyal|qr|sar|dhs|aed|kd|bd|omr))?", re.I)
+_SUB_UNITS = ("fils", "baisa", "baisas", "baiza", "baizas", "bz", "halala", "halalas", "فلس", "فلسا", "فلساً", "هللة", "بيسة")   # 1/1000 or 1/100 of the currency
+_DEC_COMMA = re.compile(r"[,،٬]\d+")     # «2,05»: a decimal comma; reading «2» would be a wrong price
+_NUM = re.compile(r"(\d{1,4}(?:\.\d{1,3})?)(?:\s*(fils|bai[sz]as?|bz|halalas?|فلسا?ً?|هللة|بيسة|ريال|riyal|qr|sar|dhs|aed|kd|bd|omr))?", re.I)
 _PERCENT = re.compile(r"\s*(?:%|٪|per\s?cent|في\s+الم[ئا]ة|بالم[ئا]ة)", re.I)
 _OCTANE_WORD = r"(?:octane|ron\b|أوكتان|اوكتان)"
 # «0.247 dinar for Mumtaz (95)»: the price stands BEFORE its grade, so the number after the name is the next grade's
@@ -434,9 +436,13 @@ def read_number(text, label, milli, cur, rng=None):
             if n is None or n.start() - m.end() > 80:
                 n = None
                 break
-            if not _octane(text, n):
+            comma = _DEC_COMMA.match(text, n.end(1))
+            # not a price, read the next number: an octane, a decimal comma, and an amount in fils/halalas where
+            # prices are written in whole currency («rises by 4 fils to Dh4.28»)
+            if not (_octane(text, n) or comma
+                    or (not milli and (n.group(2) or "").lower() in _SUB_UNITS)):
                 break
-            pos, n = n.end(1), None
+            pos, n = (comma.end() if comma else n.end(1)), None
         if n is None:
             continue
         if re.search(OTHER_GRADE, text[m.end():n.start()], flags=re.I):
@@ -445,7 +451,7 @@ def read_number(text, label, milli, cur, rng=None):
             continue
         v = float(n.group(1))
         unit = (n.group(2) or "").lower()
-        if milli and (unit in ("fils", "baisa", "baiza", "bz") or v >= 20):
+        if milli and (unit in _SUB_UNITS or v >= 20):
             v = v / 1000.0
         found.append(round(v, 3))
     windows = ([(cur * 0.6, cur * 1.4)] if cur is not None else []) + ([tuple(rng)] if rng is not None else [])
@@ -758,7 +764,9 @@ def news(cfg, en_name, target, now_utc=None):
             if link in seen or not (trusted(link) or trusted(src)):
                 continue
             when = rss_date((re.search(r"<pubDate>(.*?)</pubDate>", it, re.S) or [None, ""])[1])
-            if when is not None and (now_utc - when) > datetime.timedelta(days=NEWS_MAX_AGE_D):
+            if when is None:      # an undated result cannot be told from last year's story: never a source
+                continue
+            if (now_utc - when) > datetime.timedelta(days=NEWS_MAX_AGE_D):
                 continue
             if url_year_stale(link, now_utc):
                 continue
@@ -814,6 +822,7 @@ def unchanged_ok(cfg, link, target):
 MAX_JUMP = 0.15
 MIN_SOURCES = 2
 SETTER_BOTH_PAGES_OK = True   # big move: the price-setter's EN + AR tables agreeing = official + 1 (see decide())
+BOTH_MAX_JUMP = 0.35           # … up to a 35 % move; above that even the price-setter's two pages wait for a publisher
 PLAUSIBLE = {   # [98, 95, 91, diesel] in local currency per litre; None = grade not published
     "AE": [(1.5, 6.0), (1.4, 6.0), (1.3, 6.0), (1.5, 6.5)],
     "SA": [(2.0, 6.0), (1.5, 4.0), (1.4, 4.0), (0.5, 3.5)],
@@ -892,7 +901,8 @@ def decide(code, readings, current, unverified=()):
                 continue
             pubs = set().union(*[s["pubs"] for q, s in support if q[i] is not None and abs(q[i] - v) < 0.0005])
             official = any(s.get("primary") for q, s in support if q[i] is not None and abs(q[i] - v) < 0.0005)
-            both = SETTER_BOTH_PAGES_OK and any(s.get("both") for q, s in support if q[i] is not None and abs(q[i] - v) < 0.0005)
+            both = (SETTER_BOTH_PAGES_OK and bool(current[i]) and abs(v / current[i] - 1) <= BOTH_MAX_JUMP
+                    and any(s.get("both") for q, s in support if q[i] is not None and abs(q[i] - v) < 0.0005))
             big = bool(current[i]) and abs(v / current[i] - 1) > MAX_JUMP and KEYS[i] not in unverified
             enough = ((official and (len(pubs) >= 2 or both)) or len(pubs) >= 3) if big else (official or len(pubs) >= MIN_SOURCES)
             if not enough:
@@ -900,6 +910,9 @@ def decide(code, readings, current, unverified=()):
                     out[i] = None          # new grade, not confirmed: leave it out
                 else:
                     waiting.append(KEYS[i] + (" (move over 15 %: needs the official source + 1, or 3 publishers)" if big else ""))
+        # a list that is silent about a grade the file carries (a news story without Saudi 98) is never published
+        # on its own: new_file() would drop that grade from the app. It still supports a complete list.
+        waiting += [KEYS[i] + " (not in this list)" for i, v in enumerate(p) if v is None and current[i] is not None]
         all_pubs = set().union(*[s["pubs"] for _, s in support])
         if waiting or all(v is None for v in out):
             problems.append(f"{p} from {sorted(all_pubs)}: waiting for confirmation of {', '.join(waiting) or 'all grades'}")
@@ -980,10 +993,13 @@ def new_file(code, cfg, data, prices, current, target, link, now_utc, extras=Non
             out[k] = v
             if old is not None:
                 out["prev_" + k] = old
-    for k, v in (extras or {}).items():   # SA kerosene: only from the new list, never carried over
+    for k, v in (extras or {}).items():   # SA kerosene: from the new list
         out[k] = v
         if data.get(k) is not None:
             out["prev_" + k] = data[k]
+    for k in (cfg.get("extras") or {}):   # never dropped: check_country() does not publish a list without it; if
+        if k not in out and data.get(k) is not None:   # one arrives here anyway, the last confirmed value stays
+            out[k] = data[k]
     drop = set(KEYS) | set(cfg.get("extras") or {}) | {"valid_until", "period_label_ar", "period_label_en", "verified", "checked", "checked_at", "source", "month", "period", "effective_from",
                         "announced_at", "unverified", "unverified_grades", "next_window", "quarter", "cadence", "last_confirmed"}
     for k, v in data.items():   # keep extra fields (e.g. OM diesel_card, AE poll_closed)
@@ -1182,6 +1198,8 @@ def commit_push(files, msg):
     git("rebase", "--abort")
     if git("fetch", "-q", "origin").returncode == 0:
         git("reset", "-q", "--hard", "@{upstream}")
+    else:   # no network at all: drop our own commit, or a later «checked_at» commit would carry the new prices
+        git("reset", "-q", "--hard", "HEAD~1")   # to the app without the notification to phones
     return ""
 
 
@@ -1324,6 +1342,10 @@ def check_country(code, cfg, now_utc, dry):
                     break
         print(code, "readings:", {k: sorted(v["pubs"]) for k, v in readings.items()})
         prices, link, problems = decide(code, readings, current, unverified=tuple(data.get("unverified_grades") or ()))
+        lost = [k for k in (cfg.get("extras") or {}) if data.get(k) is not None and k not in extras]
+        if prices and lost:   # the file carries kerosene, this list does not: wait for the price-setter's own table
+            problems.append(f"{prices}: waiting for {', '.join(lost)} from the price-setter's table")
+            prices = None
         if prices:
             TRIGGERS.pop(code, None)
             out = new_file(code, cfg, data, prices, current, target, link, now_utc, extras=extras)
@@ -1393,6 +1415,10 @@ def tick(now_utc, dry):
     sha = commit_push(files, msg)
     if sha and changed:
         notify(changed, sha)
+    elif changed:   # the new prices are read and confirmed but could not be saved: the owner must know now
+        alert("تنبيه: تعذّر حفظ أسعار الوقود",
+              "قرأ الروبوت أسعاراً جديدة مؤكدة (" + "، ".join(c[1]["ar"] + " " + c[2] for c in changed) + ") لكن تعذّر حفظها في المستودع "
+              "(فشل git push بعد 4 محاولات). سيعيد المحاولة في الدورة القادمة. إن تكرر هذا التنبيه فأدخل الأسعار يدوياً من نموذج update-prices.")
     return changed
 
 
