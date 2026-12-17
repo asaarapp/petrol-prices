@@ -1,13 +1,13 @@
 {
- "updated": "2026-12-17 21:02",
- "at": 1797526957000,
- "checked_at": "2026-12-17T17:04:13Z",
+ "updated": "2026-12-17 21:08",
+ "at": 1797527317000,
+ "checked_at": "2026-12-17T17:09:47Z",
  "source": "consensus",
  "n_sources": 3,
  "conf": "high",
  "verified": true,
- "usd_oz": 3688.12,
- "silver_usd_oz": 43.224,
+ "usd_oz": 3688.09,
+ "silver_usd_oz": 43.19,
  "k": {
   "24": 435.5,
   "22": 403.25,
@@ -15,18 +15,18 @@
   "18": 331.5
  },
  "prev24": 430.0,
- "silver_g": 5.104,
+ "silver_g": 5.1,
  "prev_silver_g": 4.987,
  "fx": {
   "INR": 92.260545,
   "PKR": 276.748582
  },
  "home": {
-  "india_24_10g": 115963,
-  "india_22_10g": 106303,
-  "pak_24_tola": 382756,
-  "pak_22_tola": 350872,
-  "india_24_aed_g": 461.6,
+  "india_24_10g": 115962,
+  "india_22_10g": 106302,
+  "pak_24_tola": 382753,
+  "pak_22_tola": 350869,
+  "india_24_aed_g": 461.59,
   "pak_24_aed_g": 435.47
  },
  "hours": [
