@@ -1,0 +1,72 @@
+{
+ "dispatched": {
+  "fx.yml": "2026-12-19T11:08:06Z",
+  "oil.yml": "2026-12-12T06:55:28Z",
+  "watchdog.yml": "2026-12-19T17:11:20Z",
+  "auto-prices.yml": "2026-12-19T12:54:29Z",
+  "gold-live.yml": "2026-12-16T17:54:45Z"
+ },
+ "fails": {},
+ "selfcheck_at": "2026-12-19T00:06:07Z",
+ "selfcheck": {
+  "gold": {
+   "at": "2026-12-19T00:06:07Z",
+   "ref": "published UAE retail board",
+   "ok": true,
+   "board24": 438.25,
+   "estimate24": 440.1,
+   "err_pct": 0.42,
+   "spot": 3657.85,
+   "p24": 0.019
+  },
+  "currency": {
+   "at": "2026-12-19T00:06:07Z",
+   "ref": "ECB euro reference rates",
+   "ref_date": "2026-12-18",
+   "ok": true,
+   "n": 18,
+   "max_abs_dev_pct": 0.46,
+   "over": {}
+  },
+  "petrol": {
+   "at": "2026-12-19T00:06:07Z",
+   "ref": "price-setter pages where available",
+   "SA": {
+    "ok": true,
+    "page": [
+     3.89,
+     2.33,
+     2.18,
+     1.79
+    ],
+    "file": [
+     3.89,
+     2.33,
+     2.18,
+     1.79
+    ]
+   },
+   "ok": true
+  },
+  "products": {
+   "at": "2026-12-19T00:06:07Z",
+   "ref": "endpoints the app uses",
+   "product_db": true,
+   "pages": {
+    "products-privacy.html": true,
+    "products-terms.html": true,
+    "l.html": true,
+    "go.html": true
+   },
+   "ok": true
+  }
+ },
+ "needs": {
+  "products_pages": 2,
+  "petrol_behind_QA": 2
+ },
+ "titles": {
+  "products_pages": "تنبيه بيانات: صفحات تطبيق المنتجات لا تفتح",
+  "petrol_behind_QA": "تنبيه بيانات: أسعار الوقود في قطر لم تُؤكَّد للفترة الحالية"
+ }
+}
