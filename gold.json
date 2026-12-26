@@ -1,0 +1,51 @@
+{
+ "app": "gold",
+ "data": [
+  {
+   "file": "gold-live.json",
+   "url": "https://raw.githubusercontent.com/asaarapp/petrol-prices/live/gold-live.json",
+   "price_time": "2026-12-24T21:55:00Z",
+   "checked_at": "2026-12-26T11:57:15Z",
+   "age_min": 2282.3,
+   "limit_min": null,
+   "fresh": true,
+   "verified": true,
+   "sources_agreeing": 0,
+   "confidence": "closed"
+  },
+  {
+   "file": "gold.json",
+   "url": "https://raw.githubusercontent.com/asaarapp/petrol-prices/main/gold.json",
+   "price_time": "2026-12-24T21:04:10Z",
+   "checked_at": "2026-12-24T21:04:44Z",
+   "age_min": 2333.1,
+   "limit_min": null,
+   "fresh": true,
+   "verified": true
+  }
+ ],
+ "sources": {
+  "gold-api": {
+   "last_ok": "2026-12-24T21:55:35Z",
+   "last_fail": null
+  },
+  "xaus": {
+   "last_ok": "2026-12-24T21:55:35Z",
+   "last_fail": "2026-12-24T10:16:49Z"
+  },
+  "sq": {
+   "last_ok": "2026-12-24T21:55:35Z",
+   "last_fail": null
+  }
+ },
+ "market": "weekend",
+ "generated_at": "2026-12-26T11:57:16Z",
+ "selfcheck": {
+  "at": "2026-12-25T16:44:12Z",
+  "ref": "published UAE retail board",
+  "ok": null,
+  "note": "reference unavailable"
+ },
+ "open_problems": [],
+ "overall": "ok"
+}
