@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-30 18:12",
- "updated_ms": 1798639970362,
+ "updated": "2026-12-30 20:14",
+ "updated_ms": 1798647263858,
  "asof": 1798588800,
  "src_date": "2026-12-30",
  "source": "open-daily",
@@ -64,12 +64,12 @@
   "SOL": 0.00452172
  },
  "crypto": {
-  "BTC": 48761.9,
-  "ETH": 1578.71,
+  "BTC": 48733.3,
+  "ETH": 1573.99,
   "USDT": 0.999034,
   "USDC": 0.999848,
   "SOL": 60.2191,
-  "at": 1798639970,
+  "at": 1798647263,
   "day": "2026-12-30",
   "unit": "USD",
   "prev_close": {
@@ -783,7 +783,7 @@
   "IQD:TND": "2026-12-21down",
   "TND:IQD": "2026-12-21up"
  },
- "checked_at": "2026-12-30T14:12:49Z",
+ "checked_at": "2026-12-30T16:14:22Z",
  "verified": true,
  "held": [],
  "held_since": {},
@@ -791,9 +791,9 @@
  "xcheck": {
   "ref": "second-provider",
   "n": 17,
-  "max_dev_pct": 0.4,
-  "max_dev_code": "GBP",
+  "max_dev_pct": 0.33,
+  "max_dev_code": "ZAR",
   "over_tol": [],
-  "ref_date": "2026-12-29"
+  "ref_date": "2026-12-30"
  }
 }
