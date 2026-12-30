@@ -1,15 +1,15 @@
 {
-  "date": "2026-12-22",
+  "date": "2026-12-29",
   "source": "EIA",
   "series": "RBRTE",
-  "brent": 93.05,
-  "change": 1.04,
-  "month_avg": 92.81,
+  "brent": 88.09,
+  "change": -2.02,
+  "month_avg": 92.29,
   "prev_month_avg": 95.66,
-  "pct": -3.0,
+  "pct": -3.5,
   "trend": "down",
   "strength": "mild",
-  "days": 16,
+  "days": 19,
   "history": [
     98.28,
     101.81,
@@ -26,7 +26,10 @@
     92.59,
     90.39,
     92.01,
-    93.05
+    93.05,
+    90.23,
+    90.11,
+    88.09
   ],
-  "checked_at": "2026-12-30T14:14:14Z"
+  "checked_at": "2026-12-30T20:25:43Z"
 }
