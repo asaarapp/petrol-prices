@@ -13,9 +13,9 @@
   "period": "2026-12",
   "cadence": "monthly",
   "effective_from": "2026-12-02",
-  "next_window": "2027-01-01",
-  "checked_at": "2026-12-31T21:11:18+03:00",
-  "checked": "2026-12-31",
+  "next_window": "2027-02-01",
+  "checked_at": "2027-01-01T00:12:25+03:00",
+  "checked": "2027-01-01",
   "period_label_ar": "أسعار شهر ديسمبر 2026، سارية من 2 ديسمبر 2026",
   "period_label_en": "Prices for December 2026, effective 2 December 2026"
 }
