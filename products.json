@@ -1,0 +1,20 @@
+{
+ "app": "products",
+ "data": [],
+ "note": "no server data: prices are entered by users; the app looks products up directly",
+ "generated_at": "2027-01-02T15:24:19Z",
+ "selfcheck": {
+  "at": "2027-01-02T06:18:45Z",
+  "ref": "endpoints the app uses",
+  "product_db": true,
+  "pages": {
+   "products-privacy.html": true,
+   "products-terms.html": true,
+   "l.html": true,
+   "go.html": true
+  },
+  "ok": true
+ },
+ "open_problems": [],
+ "overall": "ok"
+}

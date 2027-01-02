@@ -1,0 +1,53 @@
+{
+ "app": "gold",
+ "data": [
+  {
+   "file": "gold-live.json",
+   "url": "https://raw.githubusercontent.com/asaarapp/petrol-prices/live/gold-live.json",
+   "price_time": "2026-12-31T21:55:00Z",
+   "checked_at": "2027-01-02T15:24:05Z",
+   "age_min": 2489.3,
+   "limit_min": null,
+   "fresh": true,
+   "verified": true,
+   "sources_agreeing": 0,
+   "confidence": "closed"
+  },
+  {
+   "file": "gold.json",
+   "url": "https://raw.githubusercontent.com/asaarapp/petrol-prices/main/gold.json",
+   "price_time": "2026-12-31T21:19:28Z",
+   "checked_at": "2026-12-31T21:20:00Z",
+   "age_min": 2524.9,
+   "limit_min": null,
+   "fresh": true,
+   "verified": true
+  }
+ ],
+ "sources": {
+  "gold-api": {
+   "last_ok": "2026-12-31T21:55:43Z",
+   "last_fail": null
+  },
+  "xaus": {
+   "last_ok": "2026-12-31T21:55:43Z",
+   "last_fail": "2026-12-24T10:16:49Z"
+  },
+  "sq": {
+   "last_ok": "2026-12-31T21:55:43Z",
+   "last_fail": null
+  }
+ },
+ "market": "weekend",
+ "generated_at": "2027-01-02T15:24:19Z",
+ "selfcheck": {
+  "at": "2027-01-02T06:18:45Z",
+  "ref": "published UAE retail board",
+  "ok": null,
+  "note": "reference unavailable"
+ },
+ "open_problems": [
+  "تنبيه بيانات: تعذّر الفحص المرجعي اليومي للذهب منذ أسبوع"
+ ],
+ "overall": "attention"
+}
